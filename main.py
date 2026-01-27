@@ -1,6 +1,7 @@
 import typer
 from rich import print
 
+from comparator.compare import compare
 from parser.parse import get_ast
 
 
@@ -23,7 +24,8 @@ def extract_text_from_test():
 def main():
     text = extract_text_from_test()
     if text:
-        get_ast(text)
+        i = get_ast(text)
+        compare(i)
 
 
 if __name__ == "__main__":

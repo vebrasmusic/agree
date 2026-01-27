@@ -57,7 +57,7 @@ class EventSchema(BaseModel):
 class EventModel(Base):
     __tablename__ = "event"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[str] = mapped_column(primary_key=True)
     date: Mapped[datetime]
     num_ppl: Mapped[Optional[int]]
 
@@ -78,7 +78,7 @@ class EventModel2(Base):
 # class LocationModel(Base):
 #     __tablename__ = "location"
 #
-#     id: Mapped[int] = mapped_column(primary_key=True)
+#     id: Mapped[str] = mapped_column(primary_key=True)
 #     address: Mapped[str]
 #     city: Mapped[str]
 #     country: Mapped[str]

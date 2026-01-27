@@ -13,10 +13,10 @@ from parser.utils import map_sqlalchemy_type
 def parse_code(text: str) -> dict:
     """
     Parse Python code and extract class information.
-    
+
     Args:
         text: Python source code as a string
-        
+
     Returns:
         Dictionary mapping targets to classes and their fields
     """
@@ -36,7 +36,7 @@ def get_ast(text: str):
 
     elapsed = (end - start) * 1000  # ms
     print(f"{elapsed:.5f} ms")
-    print(index)
+    return index
 
 
 class Visitor(m.MatcherDecoratableVisitor):
