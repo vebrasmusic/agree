@@ -1,5 +1,10 @@
+import inspect
+from agree import examples, extract
+
+
 def main():
-    print("Hello from python!")
+    source = inspect.getsource(examples)
+    extract.extract(source)
 
 
 if __name__ == "__main__":
