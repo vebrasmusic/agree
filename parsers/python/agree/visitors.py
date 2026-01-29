@@ -118,9 +118,6 @@ class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
         if len(self.stack) == 0:
             return False
 
-        # print("New ann assign reached")
-        # print(node)
-
         # maybe don't want this, but haven't encountered case where it isn't a Name()
         if not m.matches(node.target, m.Name()):
             return False
