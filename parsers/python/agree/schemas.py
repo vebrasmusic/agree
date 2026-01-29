@@ -1,24 +1,35 @@
 from typing import Literal
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel, to_snake
 
 
 AgreeType = Literal["some", "source", "partial"]
 
 
-class AgreeAttribute(BaseModel):
+class AgreeBase(BaseModel):
+    model_config = ConfigDict(
+        alias_generator=to_camel, validate_by_alias=False, serialize_by_alias=True
+    )
+
+
+class AgreeAttribute(AgreeBase):
     name: str
     starting_line_number: int
     types: list[str] = []
 
 
-class AgreeSchema(BaseModel):
+class AgreeSchema(AgreeBase):
     name: str
     starting_line_number: int
     agree_type: AgreeType | None = None
     attributes: list[AgreeAttribute] = []
 
 
-class AgreeEntity(BaseModel):
+class AgreeEntity(AgreeBase):
     name: str
     source_schema: AgreeSchema | None = None
     other_schemas: list[AgreeSchema] = []
+
+
+class AgreeDto(AgreeBase):
+    entities: list[AgreeEntity]
