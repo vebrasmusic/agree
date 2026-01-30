@@ -1,9 +1,10 @@
 from collections import defaultdict
-import inspect
+import os
 from typing import DefaultDict
-from agree import examples, extract
-from agree.schemas import AgreeDto, AgreeEntity, AgreeSchema
+from agree import extract
+from agree.schemas import AgreeSchema
 from rich import print as pprint
+from pathlib import Path
 
 
 def main():
@@ -14,11 +15,16 @@ def main():
     entities: DefaultDict[str, list[AgreeSchema]] = defaultdict(list)
     results_list: list[dict[str, list[AgreeSchema]]] = []
 
-    file_path = "./agree/examples.py"
-    with open(file_path) as f:
-        source = f.read()
-        source_entities = extract.extract(source, file_path)
-        results_list.append(source_entities)
+    # in theory this would be the root of repo we're checking
+    root_dir_path = "./agree/examples/"
+    root = Path(root_dir_path).resolve()
+
+    for path in root.rglob("*.py"):
+        abs_path = path.relative_to(root)
+        with open(path) as f:
+            source = f.read()
+            source_entities = extract.extract(source, str(abs_path))
+            results_list.append(source_entities)
 
     # should json serialize in this step, after mapping
 
