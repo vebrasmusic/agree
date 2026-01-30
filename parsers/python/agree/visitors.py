@@ -1,4 +1,5 @@
-from typing import Optional
+from collections import defaultdict
+from typing import DefaultDict, Optional
 import libcst as cst
 from libcst import metadata
 import libcst.matchers as m
@@ -9,8 +10,9 @@ from agree.schemas import AgreeAttribute, AgreeSchema, AgreeEntity
 class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
     METADATA_DEPENDENCIES = (metadata.PositionProvider,)
 
-    def __init__(self) -> None:
+    def __init__(self, file_path: str | None = None) -> None:
         super().__init__()
+        self.file_path = file_path
 
         # only thing about a stack, we will have errors if there are nested things
         # that I didn't consider
@@ -19,7 +21,7 @@ class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
         # per class (which is what im checking really), the whole stack should reset. but this is per module. so once a class is done then stack should be empty.
         # so really we don't wanna store attributes. wanna store a lose dict of dict of dicts to fit the entity setup we want in agree types
         self.stack: list[str] = []
-        self.entities: dict[str, AgreeEntity] = {}
+        self.entities: DefaultDict[str, list[AgreeSchema]] = defaultdict(list)
 
         self.current_entity: str | None = None
         self.current_schema: AgreeSchema | None = None
@@ -61,7 +63,10 @@ class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
         schema_name = node.name.value
 
         self.current_schema = AgreeSchema(
-            name=schema_name, starting_line_number=pos.line, agree_type=None
+            name=schema_name,
+            starting_line_number=pos.line,
+            agree_type=None,
+            file_path=self.file_path,
         )
         self.stack.append(schema_name)
         return True
@@ -84,13 +89,7 @@ class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
         if not self.current_entity or not self.current_schema:
             return
 
-        if not self.entities.get(self.current_entity):
-            self.entities[self.current_entity] = AgreeEntity(name=self.current_entity)
-
-        if self.current_schema.agree_type == "source":
-            self.entities[self.current_entity].source_schema = self.current_schema
-        else:
-            self.entities[self.current_entity].other_schemas.append(self.current_schema)
+        self.entities[self.current_entity].append(self.current_schema)
 
         self.current_schema = None
         self.current_entity = None

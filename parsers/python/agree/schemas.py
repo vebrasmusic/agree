@@ -23,6 +23,7 @@ class AgreeSchema(AgreeBase):
     starting_line_number: int
     agree_type: AgreeType | None = None
     attributes: list[AgreeAttribute] = []
+    file_path: str | None = None
 
 
 class AgreeEntity(AgreeBase):

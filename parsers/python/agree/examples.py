@@ -48,11 +48,11 @@ class EventUpdate(BaseModel):
 
 # tag present, but extra leading comment noise
 # some random comment
-# [agree:event:source]
+# [agree:event:partial]
 # another comment
-class EventSource(BaseModel):
-    source_id: int
-    kind: str
+class EventPartial(BaseModel):
+    source_id: int | None = None
+    kind: str | None = None
     metadata: dict[str, Any] | None = None
 
 
