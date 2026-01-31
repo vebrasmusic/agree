@@ -1,9 +1,7 @@
 from collections import defaultdict
-import os
 from typing import DefaultDict
 from agree import extract
-from agree.schemas import AgreeSchema
-from rich import print as pprint
+from agree.schemas import AgreeMultiMap, AgreeSchema
 from pathlib import Path
 
 
@@ -32,7 +30,8 @@ def main():
         for key, items in per_file.items():
             entities[key].extend(items)
 
-    pprint(entities)
+    multimap = AgreeMultiMap.model_validate(entities)
+    print(multimap.model_dump_json())
 
 
 if __name__ == "__main__":

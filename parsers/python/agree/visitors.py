@@ -4,7 +4,7 @@ import libcst as cst
 from libcst import metadata
 import libcst.matchers as m
 
-from agree.schemas import AgreeAttribute, AgreeSchema, AgreeEntity
+from agree.schemas import AgreeAttribute, AgreeSchema
 
 
 class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):

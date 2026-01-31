@@ -1,6 +1,6 @@
-from typing import Literal
-from pydantic import BaseModel, ConfigDict
-from pydantic.alias_generators import to_camel, to_snake
+from typing import DefaultDict, Literal
+from pydantic import BaseModel, ConfigDict, RootModel
+from pydantic.alias_generators import to_camel
 
 
 AgreeType = Literal["some", "source", "partial"]
@@ -32,5 +32,4 @@ class AgreeEntity(AgreeBase):
     other_schemas: list[AgreeSchema] = []
 
 
-class AgreeDto(AgreeBase):
-    entities: list[AgreeEntity]
+AgreeMultiMap = RootModel[DefaultDict[str, list[AgreeSchema]]]

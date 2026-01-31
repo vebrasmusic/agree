@@ -1,7 +1,6 @@
 import libcst as cst
 from libcst import metadata
 
-from agree.schemas import AgreeDto
 from agree.visitors import FindAgreeBlockMatcher
 
 
