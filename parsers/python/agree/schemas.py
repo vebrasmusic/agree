@@ -1,15 +1,12 @@
 from typing import DefaultDict, Literal
-from pydantic import BaseModel, ConfigDict, RootModel
-from pydantic.alias_generators import to_camel
+from pydantic import BaseModel, RootModel
 
 
 AgreeType = Literal["some", "source", "partial"]
 
 
 class AgreeBase(BaseModel):
-    model_config = ConfigDict(
-        alias_generator=to_camel, validate_by_alias=False, serialize_by_alias=True
-    )
+    pass
 
 
 class AgreeAttribute(AgreeBase):
