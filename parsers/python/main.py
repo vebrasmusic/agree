@@ -3,19 +3,24 @@ from typing import DefaultDict
 from agree import extract
 from agree.schemas import AgreeMultiMap, AgreeSchema
 from pathlib import Path
+import argparse
 
 
 def main():
     # main func to extract from a file
     # will abstract this to loop over ALL manifested files that are set
     # for checking from config
+    #
+    parser = argparse.ArgumentParser()
+    parser.add_argument("path")
+    args = parser.parse_args()
 
     entities: DefaultDict[str, list[AgreeSchema]] = defaultdict(list)
     results_list: list[dict[str, list[AgreeSchema]]] = []
 
     # in theory this would be the root of repo we're checking
-    root_dir_path = "./agree/examples/"
-    root = Path(root_dir_path).resolve()
+    # root_dir_path = "./agree/examples/"
+    root = Path(args.path).resolve()
 
     for path in root.rglob("*.py"):
         abs_path = path.relative_to(root)
