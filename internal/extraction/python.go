@@ -10,7 +10,7 @@ import (
 	"github.com/vebrasmusic/agree/internal/core"
 )
 
-func ExtractPythonEntities(filePath string) (*core.AgreeMultiMap, error) {
+func ExtractPythonEntities(filePath string) (*core.AgreeDto, error) {
 	workDir := filepath.Clean("parsers/python")
 
 	build := exec.Command("docker", "build", "-t", "agree-python-parser", ".")
@@ -43,14 +43,14 @@ func ExtractPythonEntities(filePath string) (*core.AgreeMultiMap, error) {
 	}
 
 	fmt.Println("Got data")
-	var multiMap core.AgreeMultiMap
-	err = json.Unmarshal(runOut, &multiMap)
+	var dto core.AgreeDto
+	err = json.Unmarshal(runOut, &dto)
 	if err != nil {
 		panic(err)
 	}
 
-	prettyJSON, _ := json.MarshalIndent(multiMap, "", "  ")
+	prettyJSON, _ := json.MarshalIndent(dto, "", "  ")
 	fmt.Println(string(prettyJSON))
 
-	return &multiMap, nil
+	return &dto, nil
 }

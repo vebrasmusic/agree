@@ -4,10 +4,12 @@ Copyright © 2026 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
+	"encoding/json"
 	"fmt"
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/vebrasmusic/agree/internal/comparison"
 	"github.com/vebrasmusic/agree/internal/extraction"
 )
 
@@ -22,7 +24,18 @@ var checkCmd = &cobra.Command{
 			fmt.Printf("\nCommand completed in %v\n", time.Since(start))
 		}()
 
-		extraction.ExtractPythonEntities("../parsers/python/agree/examples")
+		dto, err := extraction.ExtractPythonEntities("../parsers/python/agree/examples")
+		if err != nil {
+			panic(err)
+		}
+
+		entities, err := comparison.ConsolidateMaps(dto)
+		if err != nil {
+			panic(err)
+		}
+
+		prettyJSON, _ := json.MarshalIndent(entities, "", "  ")
+		fmt.Println(string(prettyJSON))
 	},
 }
 

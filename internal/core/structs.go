@@ -26,3 +26,7 @@ type AgreeSchema struct {
 type EntityKey string
 
 type AgreeMultiMap map[EntityKey][]AgreeSchema
+
+type AgreeDto struct {
+	MultiMaps []AgreeMultiMap `json:"multi_maps"`
+}

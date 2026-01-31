@@ -1,7 +1,7 @@
 from collections import defaultdict
 from typing import DefaultDict
 from agree import extract
-from agree.schemas import AgreeMultiMap, AgreeSchema
+from agree.schemas import AgreeDto, AgreeSchema
 from pathlib import Path
 import argparse
 
@@ -16,7 +16,7 @@ def main():
     args = parser.parse_args()
 
     entities: DefaultDict[str, list[AgreeSchema]] = defaultdict(list)
-    results_list: list[dict[str, list[AgreeSchema]]] = []
+    results_list: list[DefaultDict[str, list[AgreeSchema]]] = []
 
     # in theory this would be the root of repo we're checking
     # root_dir_path = "./agree/examples/"
@@ -29,14 +29,9 @@ def main():
             source_entities = extract.extract(source, str(abs_path))
             results_list.append(source_entities)
 
-    # should json serialize in this step, after mapping
-
-    for per_file in results_list:
-        for key, items in per_file.items():
-            entities[key].extend(items)
-
-    multimap = AgreeMultiMap.model_validate(entities)
-    print(multimap.model_dump_json())
+    # instead don't consolidate till all at once in core
+    dto = AgreeDto(multi_maps=results_list)
+    print(dto.model_dump_json())
 
 
 if __name__ == "__main__":

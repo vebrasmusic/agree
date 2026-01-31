@@ -1,5 +1,5 @@
 from typing import DefaultDict, Literal
-from pydantic import BaseModel, RootModel
+from pydantic import BaseModel
 
 
 AgreeType = Literal["some", "source", "partial"]
@@ -29,4 +29,5 @@ class AgreeEntity(AgreeBase):
     other_schemas: list[AgreeSchema] = []
 
 
-AgreeMultiMap = RootModel[DefaultDict[str, list[AgreeSchema]]]
+class AgreeDto(AgreeBase):
+    multi_maps: list[DefaultDict[str, list[AgreeSchema]]] = []
