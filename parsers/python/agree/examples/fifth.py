@@ -18,15 +18,19 @@ class Game(BaseModel):
     metadata: dict[str, Any] = {}
 
 
-# [agree:game:update]
-class GameUpdate(BaseModel):
+# [agree:game:all]
+class GameAll(BaseModel):
     id: int
+    title: str
+    genre: str
+    platform: list[str]
+    release_date: datetime
     rating: float | None = None
-    platform: list[str] | None = None
-    metadata: dict[str, Any] | None = None
+    publisher: str
+    metadata: dict[str, Any] = {}
 
 
-# [agree:user:profile]
+# [agree:user:some]
 class UserProfile(BaseModel):
     user_id: int
     display_name: str
@@ -44,7 +48,7 @@ class GameSession(BaseModel):
     score: int = 0
 
 
-# [agree:event:create]
+# [agree:event:some]
 class EventCreate(BaseModel):
     name: str
     active: bool = True

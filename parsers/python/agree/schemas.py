@@ -2,7 +2,7 @@ from typing import DefaultDict, Literal
 from pydantic import BaseModel
 
 
-AgreeType = Literal["some", "source", "partial"]
+AgreeType = Literal["some", "source", "all"]
 
 
 class AgreeBase(BaseModel):

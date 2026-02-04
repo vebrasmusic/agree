@@ -5,7 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 
-# [agree:team:create]
+# [agree:team:some]
 class TeamCreate(BaseModel):
     name: str
     city: str | None = None
@@ -13,7 +13,7 @@ class TeamCreate(BaseModel):
     logo_url: str | None = None
 
 
-# [agree:player:stats]
+# [agree:player:some]
 class PlayerStats(BaseModel):
     player_id: int
     season_id: int
@@ -24,7 +24,7 @@ class PlayerStats(BaseModel):
     updated_at: datetime
 
 
-# [agree:match:create]
+# [agree:match:some]
 class MatchCreate(BaseModel):
     home_team_id: int
     away_team_id: int
@@ -41,7 +41,7 @@ class Ticket(BaseModel):
     purchased_by: int | None = None
 
 
-# [agree:product:delete]
+# [agree:product:some]
 class ProductDelete(BaseModel):
     id: int
     deleted_at: datetime

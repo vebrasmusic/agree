@@ -6,7 +6,7 @@ from typing import Any
 from pydantic import BaseModel
 
 
-# [agree:match:postpone]
+# [agree:match:some]
 class MatchPostpone(BaseModel):
     match_id: int
     original_date: datetime
@@ -14,7 +14,7 @@ class MatchPostpone(BaseModel):
     reason: str
 
 
-# [agree:team:stats]
+# [agree:team:some]
 class TeamStats(BaseModel):
     team_id: int
     season_id: int
@@ -26,7 +26,7 @@ class TeamStats(BaseModel):
     goals_against: int = 0
 
 
-# [agree:user:login]
+# [agree:user:some]
 class UserLogin(BaseModel):
     username: str
     password: str
@@ -44,7 +44,7 @@ class AuditLog(BaseModel):
     metadata: dict[str, Any] = {}
 
 
-# [agree:order:ship]
+# [agree:order:some]
 class OrderShip(BaseModel):
     order_id: int
     carrier: str

@@ -6,7 +6,7 @@ from typing import Any
 from pydantic import BaseModel
 
 
-# [agree:payment:create]
+# [agree:payment:some]
 class PaymentCreate(BaseModel):
     user_id: int
     amount: float
@@ -16,7 +16,7 @@ class PaymentCreate(BaseModel):
 
 
 # noise comment here
-# [agree:player:transfer]
+# [agree:player:some]
 # more noise
 class PlayerTransfer(BaseModel):
     player_id: int
@@ -27,7 +27,7 @@ class PlayerTransfer(BaseModel):
     completed_at: datetime
 
 
-# [agree:event:archive]
+# [agree:event:some]
 class EventArchive(BaseModel):
     id: int
     archived_at: datetime
@@ -45,7 +45,7 @@ class Subscription(BaseModel):
     next_billing_date: datetime
 
 
-# [agree:game:achievement]
+# [agree:game:some]
 class GameAchievement(BaseModel):
     id: int
     game_id: int

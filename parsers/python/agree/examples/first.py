@@ -38,7 +38,7 @@ class Event(BaseModel):
 
 
 # tag present, different values
-# [agree:event:update]
+# [agree:event:some]
 class EventUpdate(BaseModel):
     id: int
     name: str | None = None
@@ -48,12 +48,23 @@ class EventUpdate(BaseModel):
 
 # tag present, but extra leading comment noise
 # some random comment
-# [agree:event:partial]
+# [agree:event:all]
 # another comment
-class EventPartial(BaseModel):
-    source_id: int | None = None
-    kind: str | None = None
-    metadata: dict[str, Any] | None = None
+class EventAll(BaseModel):
+    id: int
+    name: str
+    active: bool
+    score: float
+
+    description: str | None = None
+    value: int | str | None = None
+
+    tags: list[str] = []
+    attrs: dict[str, str] = {}
+    metadata: dict[str, Any] = {}
+
+    payload: dict[str, Any] | list[Any] | None = None
+    created_at: datetime
 
 
 # untagged but nested usage

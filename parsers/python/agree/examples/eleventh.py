@@ -6,7 +6,7 @@ from typing import Any
 from pydantic import BaseModel
 
 
-# [agree:product:update]
+# [agree:product:some]
 class ProductUpdate(BaseModel):
     id: int
     name: str | None = None
@@ -15,7 +15,7 @@ class ProductUpdate(BaseModel):
     in_stock: bool | None = None
 
 
-# [agree:tournament:register]
+# [agree:tournament:some]
 class TournamentRegister(BaseModel):
     tournament_id: int
     team_id: int
@@ -23,7 +23,7 @@ class TournamentRegister(BaseModel):
     registration_fee: float | None = None
 
 
-# [agree:game:download]
+# [agree:game:some]
 class GameDownload(BaseModel):
     game_id: int
     user_id: int
@@ -42,7 +42,7 @@ class Message(BaseModel):
     sent_at: datetime
 
 
-# [agree:player:injury]
+# [agree:player:some]
 class PlayerInjury(BaseModel):
     player_id: int
     injury_type: str

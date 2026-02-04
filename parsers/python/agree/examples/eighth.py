@@ -6,7 +6,7 @@ from typing import Any
 from pydantic import BaseModel
 
 
-# [agree:order:cancel]
+# [agree:order:some]
 class OrderCancel(BaseModel):
     id: int
     cancellation_reason: str
@@ -14,14 +14,14 @@ class OrderCancel(BaseModel):
     cancelled_at: datetime
 
 
-# [agree:user:delete]
+# [agree:user:some]
 class UserDelete(BaseModel):
     id: int
     deleted_at: datetime
     data_retention_days: int = 30
 
 
-# [agree:game:review]
+# [agree:game:some]
 class GameReview(BaseModel):
     id: int
     game_id: int
@@ -41,7 +41,7 @@ class Comment(BaseModel):
     created_at: datetime
 
 
-# [agree:tournament:result]
+# [agree:tournament:some]
 class TournamentResult(BaseModel):
     tournament_id: int
     winner_id: int

@@ -18,12 +18,16 @@ class Tournament(BaseModel):
     rules: dict[str, Any] = {}
 
 
-# [agree:tournament:update]
-class TournamentUpdate(BaseModel):
+# [agree:tournament:all]
+class TournamentAll(BaseModel):
     id: int
+    name: str
+    game_id: int
+    prize_pool: float
+    start_date: datetime
     end_date: datetime | None = None
-    prize_pool: float | None = None
-    status: str | None = None
+    participants: list[int] = []
+    rules: dict[str, Any] = {}
 
 
 # random comment
@@ -40,7 +44,7 @@ class Payment(BaseModel):
     metadata: dict[str, str] = {}
 
 
-# [agree:payment:refund]
+# [agree:payment:some]
 class PaymentRefund(BaseModel):
     payment_id: int
     amount: float

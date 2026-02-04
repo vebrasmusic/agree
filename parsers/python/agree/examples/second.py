@@ -16,12 +16,14 @@ class UserSource(BaseModel):
     preferences: dict[str, Any] = {}
 
 
-# [agree:user:update]
+# [agree:user:all]
 class UserUpdate(BaseModel):
     id: int
-    username: str | None = None
-    email: str | None = None
-    is_active: bool | None = None
+    username: str
+    email: str
+    is_active: bool = True
+    created_at: datetime
+    preferences: dict[str, Any] = {}
 
 
 # [agree:product:source]
@@ -41,7 +43,7 @@ class Cart(BaseModel):
     total: float
 
 
-# [agree:event:delete]
+# [agree:event:some]
 class EventDelete(BaseModel):
     id: int
     deleted_at: datetime

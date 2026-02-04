@@ -17,15 +17,18 @@ class Order(BaseModel):
     shipping_address: str | None = None
 
 
-# [agree:order:update]
-class OrderUpdate(BaseModel):
+# [agree:order:all]
+class OrderAll(BaseModel):
     id: int
-    status: str | None = None
-    tracking_number: str | None = None
-    updated_at: datetime
+    user_id: int
+    total_amount: float
+    status: str
+    items: list[dict[str, Any]]
+    created_at: datetime
+    shipping_address: str | None = None
 
 
-# [agree:product:create]
+# [agree:product:some]
 class ProductCreate(BaseModel):
     name: str
     price: float
@@ -42,7 +45,7 @@ class Invoice(BaseModel):
     due_date: datetime | None = None
 
 
-# [agree:team:update]
+# [agree:team:some]
 class TeamUpdate(BaseModel):
     id: int
     name: str | None = None
