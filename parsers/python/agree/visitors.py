@@ -4,7 +4,7 @@ import libcst as cst
 from libcst import metadata
 import libcst.matchers as m
 
-from agree.schemas import AgreeAttribute, AgreeSchema
+from agree.schemas import Attribute, Schema
 
 
 class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
@@ -21,11 +21,11 @@ class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
         # per class (which is what im checking really), the whole stack should reset. but this is per module. so once a class is done then stack should be empty.
         # so really we don't wanna store attributes. wanna store a lose dict of dict of dicts to fit the entity setup we want in agree types
         self.stack: list[str] = []
-        self.entities: DefaultDict[str, list[AgreeSchema]] = defaultdict(list)
+        self.entities: DefaultDict[str, list[Schema]] = defaultdict(list)
 
         self.current_entity: str | None = None
-        self.current_schema: AgreeSchema | None = None
-        self.current_attr: AgreeAttribute | None = None
+        self.current_schema: Schema | None = None
+        self.current_attr: Attribute | None = None
 
         # do i even need maps here? for lower level. bc ik when im in an attr or class
         # in theory could just have a list[str] 'current_attr_types'
@@ -38,7 +38,7 @@ class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
                     name: str
                     starting_line_number: int
                     agree_type: AgreeType
-                    attributes: list[AgreeAttribute] = []
+                    attributes: list[Attribute] = []
                 }
             ]
         }
@@ -62,7 +62,7 @@ class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
         pos = self.get_metadata(metadata.PositionProvider, node).start
         schema_name = node.name.value
 
-        self.current_schema = AgreeSchema(
+        self.current_schema = Schema(
             name=schema_name,
             starting_line_number=pos.line,
             agree_type=None,
@@ -123,7 +123,7 @@ class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
 
         # init current attr
         attr = cst.ensure_type(node.target, cst.Name).value
-        self.current_attr = AgreeAttribute(name=attr, starting_line_number=pos.line)
+        self.current_attr = Attribute(name=attr, starting_line_number=pos.line)
 
         # start checking the leaves for name vals, if not then it'll be caught by
         # binary op / other child visitors

@@ -2,32 +2,32 @@ from typing import DefaultDict, Literal
 from pydantic import BaseModel
 
 
-AgreeType = Literal["some", "source", "all"]
+Type = Literal["some", "source", "all"]
 
 
-class AgreeBase(BaseModel):
+class Base(BaseModel):
     pass
 
 
-class AgreeAttribute(AgreeBase):
+class Attribute(Base):
     name: str
     starting_line_number: int
     types: list[str] = []
 
 
-class AgreeSchema(AgreeBase):
+class Schema(Base):
     name: str
     starting_line_number: int
-    agree_type: AgreeType | None = None
-    attributes: list[AgreeAttribute] = []
+    agree_type: Type | None = None
+    attributes: list[Attribute] = []
     file_path: str | None = None
 
 
-class AgreeEntity(AgreeBase):
+class Entity(Base):
     name: str
-    source_schema: AgreeSchema | None = None
-    other_schemas: list[AgreeSchema] = []
+    source_schema: Schema | None = None
+    other_schemas: list[Schema] = []
 
 
-class AgreeDto(AgreeBase):
-    multi_maps: list[DefaultDict[str, list[AgreeSchema]]] = []
+class Dto(Base):
+    multi_maps: list[DefaultDict[str, list[Schema]]] = []

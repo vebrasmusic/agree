@@ -10,7 +10,7 @@ import (
 	"github.com/vebrasmusic/agree/internal/core"
 )
 
-func ExtractPythonEntities(filePath string) (*core.AgreeDto, error) {
+func ExtractPythonEntities(filePath string) (*core.Dto, error) {
 	workDir := filepath.Clean("parsers/python")
 
 	build := exec.Command("docker", "build", "-t", "agree-python-parser", ".")
@@ -42,15 +42,11 @@ func ExtractPythonEntities(filePath string) (*core.AgreeDto, error) {
 		return nil, err
 	}
 
-	fmt.Println("Got data")
-	var dto core.AgreeDto
+	var dto core.Dto
 	err = json.Unmarshal(runOut, &dto)
 	if err != nil {
 		panic(err)
 	}
-
-	prettyJSON, _ := json.MarshalIndent(dto, "", "  ")
-	fmt.Println(string(prettyJSON))
 
 	return &dto, nil
 }
