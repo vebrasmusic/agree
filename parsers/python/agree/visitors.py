@@ -4,7 +4,7 @@ import libcst as cst
 from libcst import metadata
 import libcst.matchers as m
 
-from agree.schemas import Attribute, Schema
+from agree.schemas import Attribute, Schema, AgreeType
 
 
 class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
@@ -103,10 +103,16 @@ class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
 
         split_str = node.value.split(":")
         self.current_entity = split_str[1]
-        agree_type = split_str[2][:-1]
+        agree_type_str = split_str[2][:-1]
 
-        # will want to add actal validation here to make sure its in our enum
-        self.current_schema.agree_type = agree_type
+        # map string to enum value
+        agree_type_map = {
+            "source": AgreeType.SOURCE,
+            "some": AgreeType.SOME,
+            "all": AgreeType.ALL,
+        }
+
+        self.current_schema.agree_type = agree_type_map.get(agree_type_str)
         return True
 
     def visit_AnnAssign(self, node: "cst.AnnAssign") -> Optional[bool]:

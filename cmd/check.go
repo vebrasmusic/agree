@@ -34,7 +34,9 @@ var checkCmd = &cobra.Command{
 			panic(err)
 		}
 
-		prettyJSON, _ := json.MarshalIndent(entities, "", "  ")
+		comparisons, err := comparison.CompareEntities(entities)
+
+		prettyJSON, _ := json.MarshalIndent(comparisons, "", "  ")
 		fmt.Println(string(prettyJSON))
 	},
 }

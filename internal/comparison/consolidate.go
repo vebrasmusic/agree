@@ -20,7 +20,7 @@ func ConsolidateMaps(dto *core.Dto) ([]core.Entity, error) {
 			for i := range agreeSchemas {
 				s := &agreeSchemas[i]
 
-				if s.AgreeType == "source" {
+				if s.AgreeType == core.AgreeTypeSource {
 					ent.Source = s
 				} else {
 					ent.Other = append(ent.Other, *s)

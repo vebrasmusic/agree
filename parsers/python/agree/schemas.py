@@ -1,8 +1,12 @@
-from typing import DefaultDict, Literal
+from typing import DefaultDict
 from pydantic import BaseModel
+from enum import IntEnum
 
 
-Type = Literal["some", "source", "all"]
+class AgreeType(IntEnum):
+    SOURCE = 0
+    SOME = 1
+    ALL = 2
 
 
 class Base(BaseModel):
@@ -18,7 +22,7 @@ class Attribute(Base):
 class Schema(Base):
     name: str
     starting_line_number: int
-    agree_type: Type | None = None
+    agree_type: AgreeType | None = None
     attributes: list[Attribute] = []
     file_path: str | None = None
 
