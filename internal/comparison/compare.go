@@ -6,24 +6,7 @@ import (
 	"github.com/vebrasmusic/agree/internal/core"
 )
 
-/**
-*
-* {
-* 	entity name: [{
-* 		schema name:
-* 		mismatches
-* 	}]
-* }
-*
-* **/
-
-// will gather all related
 func CompareEntities(entities []core.Entity) (map[string][]ComparisonResult, error) {
-	// inputs: []Entity
-	// output: map of entity name > []comparison results. we don't care about source, so won't return it
-	// 1. validate, if no source then we stop here
-	// first pass: pull out source hasmap.
-	//
 	results := make(map[string][]ComparisonResult)
 	for _, ent := range entities {
 		if !ent.Validate() {
@@ -32,7 +15,6 @@ func CompareEntities(entities []core.Entity) (map[string][]ComparisonResult, err
 
 		source, sourceTypes := createAttrMap(*ent.Source)
 
-		// in comparison here, will start aggregating all mismatches. can be done in a map of mismatchreason > array of mismatches so i can get rid of ones that don't matter
 		for _, otherSchema := range ent.Other {
 			mismatches := make(map[MismatchReason][]Mismatch)
 			other, _ := createAttrMap(otherSchema)
@@ -73,7 +55,6 @@ func CompareEntities(entities []core.Entity) (map[string][]ComparisonResult, err
 				delete(mismatches, MismatchMissing)
 			}
 
-			// rn we have a map of MismatchReason: []Mismatch. can safely convert to slice
 			mismatchSlice := make([]Mismatch, len(mismatches))
 			for _, m := range mismatches {
 				mismatchSlice = append(mismatchSlice, m...)
