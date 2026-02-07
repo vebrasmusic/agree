@@ -4,7 +4,6 @@ Copyright © 2026 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"time"
 
@@ -35,12 +34,19 @@ var checkCmd = &cobra.Command{
 		}
 
 		comparisons, err := comparison.CompareEntities(entities)
+		if err != nil {
+			panic(err)
+		}
 
-		prettyJSON, _ := json.MarshalIndent(comparisons, "", "  ")
-		fmt.Println(string(prettyJSON))
+		// Get verbose flag and display diff
+		verboseFlag, _ := cmd.Flags().GetBool("verbose")
+		if err := comparison.CalculateDiff(comparisons, verboseFlag); err != nil {
+			panic(err)
+		}
 	},
 }
 
 func init() {
 	rootCmd.AddCommand(checkCmd)
+	checkCmd.Flags().BoolP("verbose", "v", false, "Show detailed mismatch information")
 }
