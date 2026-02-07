@@ -38,10 +38,18 @@ var checkCmd = &cobra.Command{
 			panic(err)
 		}
 
-		// Get verbose flag and display diff
+		// Get verbose flag and generate diff output
 		verboseFlag, _ := cmd.Flags().GetBool("verbose")
-		if err := comparison.CalculateDiff(comparisons, verboseFlag); err != nil {
+		diffOutput, err := comparison.CalculateDiff(comparisons, verboseFlag)
+		if err != nil {
 			panic(err)
+		}
+
+		// Print the diff output
+		fmt.Print(diffOutput.StatusMessage)
+		fmt.Print(diffOutput.Summary)
+		if diffOutput.Details != "" {
+			fmt.Print(diffOutput.Details)
 		}
 	},
 }

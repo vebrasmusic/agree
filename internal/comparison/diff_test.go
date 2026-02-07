@@ -1,40 +1,22 @@
 package comparison
 
 import (
-	"bytes"
-	"io"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/vebrasmusic/agree/internal/core"
 )
 
-// Helper function to capture stdout
-func captureOutput(f func()) string {
-	old := os.Stdout
-	r, w, _ := os.Pipe()
-	os.Stdout = w
-
-	f()
-
-	w.Close()
-	os.Stdout = old
-
-	var buf bytes.Buffer
-	io.Copy(&buf, r)
-	return buf.String()
+// Helper function to get full diff output as string
+func getDiffOutput(results map[string][]ComparisonResult, verbose bool) string {
+	diffOutput, _ := CalculateDiff(results, verbose)
+	return diffOutput.StatusMessage + diffOutput.Summary + diffOutput.Details
 }
 
 func TestCalculateDiff_EmptyResults(t *testing.T) {
 	results := make(map[string][]ComparisonResult)
 
-	output := captureOutput(func() {
-		err := CalculateDiff(results, false)
-		if err != nil {
-			t.Errorf("Expected no error, got: %v", err)
-		}
-	})
+	output := getDiffOutput(results, false)
 
 	if !strings.Contains(output, "No comparisons to display") {
 		t.Errorf("Expected 'No comparisons to display', got: %s", output)
@@ -55,12 +37,7 @@ func TestCalculateDiff_NoMismatches(t *testing.T) {
 		},
 	}
 
-	output := captureOutput(func() {
-		err := CalculateDiff(results, false)
-		if err != nil {
-			t.Errorf("Expected no error, got: %v", err)
-		}
-	})
+	output := getDiffOutput(results, false)
 
 	// Check that summary is printed
 	if !strings.Contains(output, "SUMMARY") {
@@ -115,12 +92,7 @@ func TestCalculateDiff_WithMismatches(t *testing.T) {
 		},
 	}
 
-	output := captureOutput(func() {
-		err := CalculateDiff(results, false)
-		if err != nil {
-			t.Errorf("Expected no error, got: %v", err)
-		}
-	})
+	output := getDiffOutput(results, false)
 
 	// Check summary appears
 	if !strings.Contains(output, "SUMMARY") {
@@ -161,12 +133,7 @@ func TestCalculateDiff_VerboseMode(t *testing.T) {
 		},
 	}
 
-	output := captureOutput(func() {
-		err := CalculateDiff(results, true)
-		if err != nil {
-			t.Errorf("Expected no error, got: %v", err)
-		}
-	})
+	output := getDiffOutput(results, true)
 
 	// Check that both summary and detailed sections appear
 	if !strings.Contains(output, "SUMMARY") {
@@ -246,12 +213,7 @@ func TestCalculateDiff_AllMismatchTypes(t *testing.T) {
 		},
 	}
 
-	output := captureOutput(func() {
-		err := CalculateDiff(results, true)
-		if err != nil {
-			t.Errorf("Expected no error, got: %v", err)
-		}
-	})
+	output := getDiffOutput(results, true)
 
 	// Check that all three mismatch types appear
 	if !strings.Contains(output, "Missing") {
@@ -303,12 +265,7 @@ func TestCalculateDiff_MultipleEntities(t *testing.T) {
 		},
 	}
 
-	output := captureOutput(func() {
-		err := CalculateDiff(results, false)
-		if err != nil {
-			t.Errorf("Expected no error, got: %v", err)
-		}
-	})
+	output := getDiffOutput(results, false)
 
 	// Find positions of entity names in output
 	applePos := strings.Index(output, "apple")
@@ -363,12 +320,7 @@ func TestCalculateDiff_MultipleTypesInCorrectValue(t *testing.T) {
 		},
 	}
 
-	output := captureOutput(func() {
-		err := CalculateDiff(results, true)
-		if err != nil {
-			t.Errorf("Expected no error, got: %v", err)
-		}
-	})
+	output := getDiffOutput(results, true)
 
 	// Check that multiple types appear in Expected line
 	if !strings.Contains(output, "Expected:") {
@@ -398,12 +350,7 @@ func TestCalculateDiff_LongEntityName(t *testing.T) {
 		},
 	}
 
-	output := captureOutput(func() {
-		err := CalculateDiff(results, false)
-		if err != nil {
-			t.Errorf("Expected no error, got: %v", err)
-		}
-	})
+	output := getDiffOutput(results, false)
 
 	// Should contain ellipsis for truncated name
 	if !strings.Contains(output, "...") {
@@ -443,17 +390,155 @@ func TestCalculateDiff_VerboseWithNoMismatches(t *testing.T) {
 		},
 	}
 
-	output := captureOutput(func() {
-		err := CalculateDiff(results, true)
-		if err != nil {
-			t.Errorf("Expected no error, got: %v", err)
-		}
-	})
+	output := getDiffOutput(results, true)
 
 	// In verbose mode, schemas with no mismatches are now skipped in detailed section
 	// Only the summary should show them with checkmarks
 	if !strings.Contains(output, "✓") {
 		t.Error("Expected checkmark for perfect schema in summary")
+	}
+}
+
+func TestCalculateDiff_AllSchemasAgree(t *testing.T) {
+	// Test case: All schemas pass, no mismatches anywhere
+	results := map[string][]ComparisonResult{
+		"customer": {
+			{
+				SchemaName:         "CustomerBasic",
+				SchemaStartingLine: 10,
+				SchemaFilePath:     "customers.py",
+				Mismatches:         []Mismatch{},
+			},
+			{
+				SchemaName:         "CustomerComplete",
+				SchemaStartingLine: 20,
+				SchemaFilePath:     "customers.py",
+				Mismatches:         []Mismatch{},
+			},
+		},
+		"product": {
+			{
+				SchemaName:         "ProductUpdate",
+				SchemaStartingLine: 30,
+				SchemaFilePath:     "products.py",
+				Mismatches:         []Mismatch{},
+			},
+		},
+	}
+
+	// Test non-verbose mode
+	outputNonVerbose := getDiffOutput(results, false)
+
+	// Should show success message
+	if !strings.Contains(outputNonVerbose, "All schemas agree") {
+		t.Error("Expected 'All schemas agree' message when all schemas pass")
+	}
+
+	// Should show summary
+	if !strings.Contains(outputNonVerbose, "SUMMARY") {
+		t.Error("Expected SUMMARY section")
+	}
+
+	// Should NOT show detailed mismatches section
+	if strings.Contains(outputNonVerbose, "DETAILED MISMATCHES") {
+		t.Error("Should not show DETAILED MISMATCHES when all schemas pass")
+	}
+
+	// Test verbose mode
+	outputVerbose := getDiffOutput(results, true)
+
+	// Should show success message
+	if !strings.Contains(outputVerbose, "All schemas agree") {
+		t.Error("Expected 'All schemas agree' message when all schemas pass (verbose)")
+	}
+
+	// Should show summary
+	if !strings.Contains(outputVerbose, "SUMMARY") {
+		t.Error("Expected SUMMARY section (verbose)")
+	}
+
+	// Should NOT show detailed mismatches section even in verbose mode
+	if strings.Contains(outputVerbose, "DETAILED MISMATCHES") {
+		t.Error("Should not show DETAILED MISMATCHES when all schemas pass, even in verbose mode")
+	}
+}
+
+func TestCalculateDiff_MismatchesFound(t *testing.T) {
+	// Test case: Some schemas have mismatches
+	results := map[string][]ComparisonResult{
+		"product": {
+			{
+				SchemaName:         "ProductComplete",
+				SchemaStartingLine: 10,
+				SchemaFilePath:     "products.py",
+				Mismatches:         []Mismatch{},
+			},
+			{
+				SchemaName:         "ProductBadSome",
+				SchemaStartingLine: 20,
+				SchemaFilePath:     "products.py",
+				Mismatches: []Mismatch{
+					{
+						Attr: core.Attribute{
+							Name:               "price",
+							StartingLineNumber: 24,
+							Types:              []string{"int"},
+							RawText:            "price: int",
+						},
+						Reason:         MismatchIncorrect,
+						CorrectValue:   []string{"float"},
+						ComparedSchema: "products.py",
+						SourceAttr: &core.Attribute{
+							Name:               "price",
+							StartingLineNumber: 15,
+							Types:              []string{"float"},
+							RawText:            "price: float",
+						},
+					},
+				},
+			},
+		},
+	}
+
+	// Test non-verbose mode
+	outputNonVerbose := getDiffOutput(results, false)
+
+	// Should show warning message
+	if !strings.Contains(outputNonVerbose, "Mismatches found in schemas") {
+		t.Error("Expected 'Mismatches found in schemas' message when mismatches exist")
+	}
+
+	// Should show summary
+	if !strings.Contains(outputNonVerbose, "SUMMARY") {
+		t.Error("Expected SUMMARY section")
+	}
+
+	// Should NOT show detailed mismatches in non-verbose mode
+	if strings.Contains(outputNonVerbose, "DETAILED MISMATCHES") {
+		t.Error("Should not show DETAILED MISMATCHES in non-verbose mode")
+	}
+
+	// Test verbose mode
+	outputVerbose := getDiffOutput(results, true)
+
+	// Should show warning message
+	if !strings.Contains(outputVerbose, "Mismatches found in schemas") {
+		t.Error("Expected 'Mismatches found in schemas' message when mismatches exist (verbose)")
+	}
+
+	// Should show summary
+	if !strings.Contains(outputVerbose, "SUMMARY") {
+		t.Error("Expected SUMMARY section (verbose)")
+	}
+
+	// Should show detailed mismatches in verbose mode
+	if !strings.Contains(outputVerbose, "DETAILED MISMATCHES") {
+		t.Error("Expected DETAILED MISMATCHES section in verbose mode when mismatches exist")
+	}
+
+	// Should show attribute details
+	if !strings.Contains(outputVerbose, "price") {
+		t.Error("Expected attribute name 'price' in detailed output")
 	}
 }
 
@@ -496,12 +581,7 @@ func TestCalculateDiff_MismatchSorting(t *testing.T) {
 		},
 	}
 
-	output := captureOutput(func() {
-		err := CalculateDiff(results, true)
-		if err != nil {
-			t.Errorf("Expected no error, got: %v", err)
-		}
-	})
+	output := getDiffOutput(results, true)
 
 	// Find positions of attribute names
 	applePos := strings.Index(output, "apple_field")
