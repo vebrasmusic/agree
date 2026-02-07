@@ -1,0 +1,228 @@
+package comparison
+
+import (
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+	"github.com/vebrasmusic/agree/internal/core"
+)
+
+func TestCompareEntities(t *testing.T) {
+	// func CompareEntities(entities []core.Entity) (map[string][]ComparisonResult, error) {
+	// need entities and expected result
+	//
+	tests := []struct {
+		name          string
+		entities      []core.Entity
+		expectedError bool
+		expected      map[string][]ComparisonResult
+	}{
+		{
+			name: "perfect matches - all schemas match source correctly",
+			entities: []core.Entity{
+				{
+					Name: "user",
+					Source: &core.Schema{
+						Name:               "User",
+						StartingLineNumber: 10,
+						AgreeType:          core.AgreeTypeSource,
+						FilePath:           "models/user.go",
+						Attributes: []core.Attribute{
+							{Name: "user_id", StartingLineNumber: 11, Types: []string{"int"}},
+							{Name: "username", StartingLineNumber: 12, Types: []string{"string"}},
+							{Name: "email", StartingLineNumber: 13, Types: []string{"string"}},
+							{Name: "is_active", StartingLineNumber: 14, Types: []string{"bool"}},
+							{Name: "created_at", StartingLineNumber: 15, Types: []string{"time.Time"}},
+						},
+					},
+					Other: []core.Schema{
+						{
+							Name:               "UserPartial",
+							StartingLineNumber: 20,
+							AgreeType:          core.AgreeTypeSome,
+							FilePath:           "models/user.go",
+							Attributes: []core.Attribute{
+								{Name: "user_id", StartingLineNumber: 21, Types: []string{"int"}},
+								{Name: "username", StartingLineNumber: 22, Types: []string{"string"}},
+							},
+						},
+						{
+							Name:               "UserComplete",
+							StartingLineNumber: 30,
+							AgreeType:          core.AgreeTypeAll,
+							FilePath:           "models/user.go",
+							Attributes: []core.Attribute{
+								{Name: "user_id", StartingLineNumber: 31, Types: []string{"int"}},
+								{Name: "username", StartingLineNumber: 32, Types: []string{"string"}},
+								{Name: "email", StartingLineNumber: 33, Types: []string{"string"}},
+								{Name: "is_active", StartingLineNumber: 34, Types: []string{"bool"}},
+								{Name: "created_at", StartingLineNumber: 35, Types: []string{"time.Time"}},
+							},
+						},
+						{
+							Name:               "UserUpdate",
+							StartingLineNumber: 40,
+							AgreeType:          core.AgreeTypeSome,
+							FilePath:           "models/user.go",
+							Attributes: []core.Attribute{
+								{Name: "email", StartingLineNumber: 41, Types: []string{"string"}},
+								{Name: "is_active", StartingLineNumber: 42, Types: []string{"bool"}},
+							},
+						},
+					},
+				},
+			},
+			expectedError: false,
+			expected: map[string][]ComparisonResult{
+				"user": {
+					{SchemaName: "UserPartial", Mismatches: []Mismatch{}},
+					{SchemaName: "UserComplete", Mismatches: []Mismatch{}},
+					{SchemaName: "UserUpdate", Mismatches: []Mismatch{}},
+				},
+			},
+		},
+		{
+			name: "mixed mismatches - one of each type (missing, extra, incorrect)",
+			entities: []core.Entity{
+				{
+					Name: "product",
+					Source: &core.Schema{
+						Name:               "Product",
+						StartingLineNumber: 10,
+						AgreeType:          core.AgreeTypeSource,
+						FilePath:           "models/product.go",
+						Attributes: []core.Attribute{
+							{Name: "product_id", StartingLineNumber: 11, Types: []string{"int"}},
+							{Name: "name", StartingLineNumber: 12, Types: []string{"string"}},
+							{Name: "price", StartingLineNumber: 13, Types: []string{"float64"}},
+							{Name: "category", StartingLineNumber: 14, Types: []string{"string"}},
+							{Name: "in_stock", StartingLineNumber: 15, Types: []string{"bool"}},
+						},
+					},
+					Other: []core.Schema{
+						{
+							Name:               "ProductWithExtra",
+							StartingLineNumber: 20,
+							AgreeType:          core.AgreeTypeSome,
+							FilePath:           "models/product.go",
+							Attributes: []core.Attribute{
+								{Name: "product_id", StartingLineNumber: 21, Types: []string{"int"}},
+								{Name: "name", StartingLineNumber: 22, Types: []string{"string"}},
+								{Name: "warehouse_id", StartingLineNumber: 23, Types: []string{"int"}}, // EXTRA - not in source
+							},
+						},
+						{
+							Name:               "ProductMissingField",
+							StartingLineNumber: 30,
+							AgreeType:          core.AgreeTypeAll,
+							FilePath:           "models/product.go",
+							Attributes: []core.Attribute{
+								{Name: "product_id", StartingLineNumber: 31, Types: []string{"int"}},
+								{Name: "name", StartingLineNumber: 32, Types: []string{"string"}},
+								{Name: "price", StartingLineNumber: 33, Types: []string{"float64"}},
+								{Name: "category", StartingLineNumber: 34, Types: []string{"string"}},
+								// MISSING: in_stock field - required for "all" type
+							},
+						},
+						{
+							Name:               "ProductWrongType",
+							StartingLineNumber: 40,
+							AgreeType:          core.AgreeTypeSome,
+							FilePath:           "models/product.go",
+							Attributes: []core.Attribute{
+								{Name: "product_id", StartingLineNumber: 41, Types: []string{"int"}},
+								{Name: "price", StartingLineNumber: 42, Types: []string{"int"}}, // INCORRECT - should be float64
+							},
+						},
+					},
+				},
+			},
+			expectedError: false,
+			expected: map[string][]ComparisonResult{
+				"product": {
+					{
+						SchemaName: "ProductWithExtra",
+						Mismatches: []Mismatch{
+							{
+								Reason: MismatchExtra,
+								Attr: core.Attribute{
+									Name:               "warehouse_id",
+									StartingLineNumber: 23,
+									Types:              []string{"int"},
+								},
+							},
+						},
+					},
+					{
+						SchemaName: "ProductMissingField",
+						Mismatches: []Mismatch{
+							{
+								Reason:       MismatchMissing,
+								Attr:         core.Attribute{Name: "in_stock", StartingLineNumber: 15, Types: []string{"bool"}},
+								CorrectValue: []string{"bool"},
+							},
+						},
+					},
+					{
+						SchemaName: "ProductWrongType",
+						Mismatches: []Mismatch{
+							{
+								Reason: MismatchIncorrect,
+								Attr: core.Attribute{
+									Name:               "price",
+									StartingLineNumber: 42,
+									Types:              []string{"int"},
+								},
+								CorrectValue: []string{"float64"},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "error state - entity missing source schema",
+			entities: []core.Entity{
+				{
+					Name:   "order",
+					Source: nil, // NO SOURCE - should trigger validation error
+					Other: []core.Schema{
+						{
+							Name:               "OrderSummary",
+							StartingLineNumber: 20,
+							AgreeType:          core.AgreeTypeSome,
+							FilePath:           "models/order.go",
+							Attributes: []core.Attribute{
+								{Name: "order_id", StartingLineNumber: 21, Types: []string{"int"}},
+								{Name: "total", StartingLineNumber: 22, Types: []string{"float64"}},
+							},
+						},
+					},
+				},
+			},
+			expectedError: true,
+			expected:      nil,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := CompareEntities(tt.entities)
+
+			// Check error expectation
+			if tt.expectedError && err == nil {
+				t.Errorf("expected error but got none")
+			}
+			if !tt.expectedError && err != nil {
+				t.Errorf("unexpected error: %v", err)
+			}
+
+			// Check result if no error expected
+			if !tt.expectedError {
+				if diff := cmp.Diff(tt.expected, result); diff != "" {
+					t.Errorf("CompareEntities() mismatch (-want +got):\n%s", diff)
+				}
+			}
+		})
+	}
+}

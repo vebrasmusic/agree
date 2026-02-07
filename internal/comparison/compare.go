@@ -55,7 +55,7 @@ func CompareEntities(entities []core.Entity) (map[string][]ComparisonResult, err
 				delete(mismatches, MismatchMissing)
 			}
 
-			mismatchSlice := make([]Mismatch, len(mismatches))
+			mismatchSlice := make([]Mismatch, 0, len(mismatches))
 			for _, m := range mismatches {
 				mismatchSlice = append(mismatchSlice, m...)
 			}
