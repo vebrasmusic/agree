@@ -142,7 +142,9 @@ func TestCalculateDiff_VerboseMode(t *testing.T) {
 	results := map[string][]ComparisonResult{
 		"user": {
 			{
-				SchemaName: "UserBadSome",
+				SchemaName:         "UserBadSome",
+				SchemaStartingLine: 46,
+				SchemaFilePath:     "users.py",
 				Mismatches: []Mismatch{
 					{
 						Attr: core.Attribute{
@@ -150,8 +152,9 @@ func TestCalculateDiff_VerboseMode(t *testing.T) {
 							StartingLineNumber: 50,
 							Types:              []string{"str"},
 						},
-						Reason:       MismatchExtra,
-						CorrectValue: nil,
+						Reason:         MismatchExtra,
+						CorrectValue:   nil,
+						ComparedSchema: "users.py",
 					},
 				},
 			},
@@ -189,20 +192,14 @@ func TestCalculateDiff_VerboseMode(t *testing.T) {
 		t.Error("Expected attribute name 'phone' in verbose mode")
 	}
 
-	// Check that reason appears
-	if !strings.Contains(output, "Reason:") {
-		t.Error("Expected Reason label in verbose mode")
-	}
-	if !strings.Contains(output, "extra") {
-		t.Error("Expected 'extra' reason in verbose mode")
+	// Check that "Extra" reason appears (new format doesn't have "Reason:" label)
+	if !strings.Contains(output, "Extra") {
+		t.Error("Expected 'Extra' mismatch type in verbose mode")
 	}
 
-	// Check that line number appears
-	if !strings.Contains(output, "Line:") {
-		t.Error("Expected Line label in verbose mode")
-	}
-	if !strings.Contains(output, "50") {
-		t.Error("Expected line number 50 in verbose mode")
+	// Check that line number appears in Location line
+	if !strings.Contains(output, ":50") {
+		t.Error("Expected line number 50 in location in verbose mode")
 	}
 }
 
@@ -210,7 +207,9 @@ func TestCalculateDiff_AllMismatchTypes(t *testing.T) {
 	results := map[string][]ComparisonResult{
 		"order": {
 			{
-				SchemaName: "OrderTest",
+				SchemaName:         "OrderTest",
+				SchemaStartingLine: 5,
+				SchemaFilePath:     "orders.py",
 				Mismatches: []Mismatch{
 					{
 						Attr: core.Attribute{
@@ -218,8 +217,9 @@ func TestCalculateDiff_AllMismatchTypes(t *testing.T) {
 							StartingLineNumber: 10,
 							Types:              []string{"str"},
 						},
-						Reason:       MismatchMissing,
-						CorrectValue: []string{"str"},
+						Reason:         MismatchMissing,
+						CorrectValue:   []string{"str"},
+						ComparedSchema: "orders.py",
 					},
 					{
 						Attr: core.Attribute{
@@ -227,8 +227,9 @@ func TestCalculateDiff_AllMismatchTypes(t *testing.T) {
 							StartingLineNumber: 20,
 							Types:              []string{"int"},
 						},
-						Reason:       MismatchExtra,
-						CorrectValue: nil,
+						Reason:         MismatchExtra,
+						CorrectValue:   nil,
+						ComparedSchema: "orders.py",
 					},
 					{
 						Attr: core.Attribute{
@@ -236,8 +237,9 @@ func TestCalculateDiff_AllMismatchTypes(t *testing.T) {
 							StartingLineNumber: 30,
 							Types:              []string{"str"},
 						},
-						Reason:       MismatchIncorrect,
-						CorrectValue: []string{"int"},
+						Reason:         MismatchIncorrect,
+						CorrectValue:   []string{"int"},
+						ComparedSchema: "orders.py",
 					},
 				},
 			},
@@ -252,14 +254,14 @@ func TestCalculateDiff_AllMismatchTypes(t *testing.T) {
 	})
 
 	// Check that all three mismatch types appear
-	if !strings.Contains(output, "missing") {
-		t.Error("Expected 'missing' mismatch type")
+	if !strings.Contains(output, "Missing") {
+		t.Error("Expected 'Missing' mismatch type")
 	}
-	if !strings.Contains(output, "extra") {
-		t.Error("Expected 'extra' mismatch type")
+	if !strings.Contains(output, "Extra") {
+		t.Error("Expected 'Extra' mismatch type")
 	}
-	if !strings.Contains(output, "incorrect") {
-		t.Error("Expected 'incorrect' mismatch type")
+	if !strings.Contains(output, "Incorrect") {
+		t.Error("Expected 'Incorrect' mismatch type")
 	}
 
 	// Check that all attribute names appear
@@ -274,7 +276,7 @@ func TestCalculateDiff_AllMismatchTypes(t *testing.T) {
 	}
 
 	// Check that mismatch count is correct (3 mismatches)
-	if !strings.Contains(output, "✗ 3") {
+	if !strings.Contains(output, "3 mismatch") {
 		t.Error("Expected mismatch count of 3")
 	}
 }
@@ -334,16 +336,27 @@ func TestCalculateDiff_MultipleTypesInCorrectValue(t *testing.T) {
 	results := map[string][]ComparisonResult{
 		"mixed": {
 			{
-				SchemaName: "MixedTypes",
+				SchemaName:         "MixedTypes",
+				SchemaStartingLine: 5,
+				SchemaFilePath:     "test.py",
 				Mismatches: []Mismatch{
 					{
 						Attr: core.Attribute{
 							Name:               "flexible_field",
 							StartingLineNumber: 15,
 							Types:              []string{"str"},
+							RawText:            "flexible_field: str",
 						},
 						Reason:       MismatchIncorrect,
 						CorrectValue: []string{"str", "int", "float"},
+						SourceAttr: &core.Attribute{
+							Name:               "flexible_field",
+							StartingLineNumber: 10,
+							Types:              []string{"str", "int", "float"},
+							RawText:            "flexible_field: str | int | float",
+						},
+						SourceSchema:   "test.py",
+						ComparedSchema: "test.py",
 					},
 				},
 			},
@@ -357,14 +370,19 @@ func TestCalculateDiff_MultipleTypesInCorrectValue(t *testing.T) {
 		}
 	})
 
-	// Check that multiple types appear as comma-separated
+	// Check that multiple types appear in Expected line
 	if !strings.Contains(output, "Expected:") {
 		t.Error("Expected 'Expected:' label in verbose mode")
 	}
 
-	// Should contain all three types
+	// Should contain all three types (from raw text: "flexible_field: str | int | float")
 	if !strings.Contains(output, "str") || !strings.Contains(output, "int") || !strings.Contains(output, "float") {
 		t.Error("Expected all three types (str, int, float) to appear")
+	}
+
+	// Should show the raw text from source
+	if !strings.Contains(output, "flexible_field: str | int | float") {
+		t.Error("Expected source raw text to appear in output")
 	}
 }
 
@@ -414,30 +432,6 @@ func TestSortedEntityKeys(t *testing.T) {
 	}
 }
 
-func TestFormatSchemaStatus_NoMismatches(t *testing.T) {
-	result := formatSchemaStatus("TestSchema", 0)
-
-	if !strings.Contains(result, "TestSchema") {
-		t.Error("Expected schema name in result")
-	}
-	if !strings.Contains(result, "✓") {
-		t.Error("Expected checkmark for no mismatches")
-	}
-}
-
-func TestFormatSchemaStatus_WithMismatches(t *testing.T) {
-	result := formatSchemaStatus("TestSchema", 5)
-
-	if !strings.Contains(result, "TestSchema") {
-		t.Error("Expected schema name in result")
-	}
-	if !strings.Contains(result, "✗") {
-		t.Error("Expected cross mark for mismatches")
-	}
-	if !strings.Contains(result, "5") {
-		t.Error("Expected mismatch count")
-	}
-}
 
 func TestCalculateDiff_VerboseWithNoMismatches(t *testing.T) {
 	results := map[string][]ComparisonResult{
@@ -456,9 +450,10 @@ func TestCalculateDiff_VerboseWithNoMismatches(t *testing.T) {
 		}
 	})
 
-	// Should show "No mismatches" in verbose mode
-	if !strings.Contains(output, "No mismatches") {
-		t.Error("Expected 'No mismatches' message in verbose mode")
+	// In verbose mode, schemas with no mismatches are now skipped in detailed section
+	// Only the summary should show them with checkmarks
+	if !strings.Contains(output, "✓") {
+		t.Error("Expected checkmark for perfect schema in summary")
 	}
 }
 

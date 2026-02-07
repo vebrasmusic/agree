@@ -10,9 +10,10 @@ from agree.schemas import Attribute, Schema, AgreeType
 class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
     METADATA_DEPENDENCIES = (metadata.PositionProvider,)
 
-    def __init__(self, file_path: str | None = None) -> None:
+    def __init__(self, file_path: str | None = None, module: cst.Module | None = None) -> None:
         super().__init__()
         self.file_path = file_path
+        self.module = module  # Store reference to module for code_for_node()
 
         # only thing about a stack, we will have errors if there are nested things
         # that I didn't consider
@@ -130,6 +131,10 @@ class FindAgreeBlockMatcher(m.MatcherDecoratableVisitor):
         # init current attr
         attr = cst.ensure_type(node.target, cst.Name).value
         self.current_attr = Attribute(name=attr, starting_line_number=pos.line)
+
+        # Extract raw text from AST using module.code_for_node()
+        if self.module:
+            self.current_attr.raw_text = self.module.code_for_node(node)
 
         # start checking the leaves for name vals, if not then it'll be caught by
         # binary op / other child visitors

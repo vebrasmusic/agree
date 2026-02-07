@@ -17,6 +17,7 @@ class Attribute(Base):
     name: str
     starting_line_number: int
     types: list[str] = []
+    raw_text: str = ""
 
 
 class Schema(Base):

@@ -24,14 +24,32 @@ func CompareEntities(entities []core.Entity) (map[string][]ComparisonResult, err
 				typesSet, ok := source[attr.Name]
 				if !ok {
 					mismatches[MismatchExtra] = append(mismatches[MismatchExtra], Mismatch{
-						Reason: MismatchExtra, Attr: attr,
+						Reason:         MismatchExtra,
+						Attr:           attr,
+						SourceSchema:   ent.Source.FilePath,
+						ComparedSchema: otherSchema.FilePath,
 					})
 				} else {
 					// compare now
 					for _, t := range attr.Types {
 						_, ok := typesSet[t]
 						if !ok {
-							mismatches[MismatchIncorrect] = append(mismatches[MismatchIncorrect], Mismatch{Reason: MismatchIncorrect, Attr: attr, CorrectValue: sourceTypes[attr.Name]})
+							// Find the source attribute for this mismatch
+							var sourceAttr *core.Attribute
+							for _, srcAttr := range ent.Source.Attributes {
+								if srcAttr.Name == attr.Name {
+									sourceAttr = &srcAttr
+									break
+								}
+							}
+							mismatches[MismatchIncorrect] = append(mismatches[MismatchIncorrect], Mismatch{
+								Reason:         MismatchIncorrect,
+								Attr:           attr,
+								CorrectValue:   sourceTypes[attr.Name],
+								SourceAttr:     sourceAttr,
+								SourceSchema:   ent.Source.FilePath,
+								ComparedSchema: otherSchema.FilePath,
+							})
 						}
 					}
 				}
@@ -42,7 +60,12 @@ func CompareEntities(entities []core.Entity) (map[string][]ComparisonResult, err
 				_, ok := other[attr.Name]
 				if !ok {
 					mismatches[MismatchMissing] = append(mismatches[MismatchMissing], Mismatch{
-						Reason: MismatchMissing, Attr: attr, CorrectValue: attr.Types,
+						Reason:         MismatchMissing,
+						Attr:           attr,
+						CorrectValue:   attr.Types,
+						SourceAttr:     &attr,
+						SourceSchema:   ent.Source.FilePath,
+						ComparedSchema: otherSchema.FilePath,
 					})
 				}
 			}
@@ -61,8 +84,10 @@ func CompareEntities(entities []core.Entity) (map[string][]ComparisonResult, err
 			}
 
 			results[string(ent.Name)] = append(results[string(ent.Name)], ComparisonResult{
-				SchemaName: otherSchema.Name,
-				Mismatches: mismatchSlice,
+				SchemaName:         otherSchema.Name,
+				SchemaStartingLine: otherSchema.StartingLineNumber,
+				SchemaFilePath:     otherSchema.FilePath,
+				Mismatches:         mismatchSlice,
 			})
 		}
 

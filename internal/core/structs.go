@@ -13,6 +13,7 @@ type Attribute struct {
 	Name               string   `json:"name"`
 	StartingLineNumber int      `json:"starting_line_number"`
 	Types              []string `json:"types"`
+	RawText            string   `json:"raw_text"`
 }
 
 type Schema struct {

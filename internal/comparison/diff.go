@@ -2,6 +2,7 @@ package comparison
 
 import (
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -10,10 +11,11 @@ import (
 
 // Color functions for terminal output
 var (
-	greenCheck = color.New(color.FgGreen).SprintFunc()
-	redCross   = color.New(color.FgRed).SprintFunc()
-	yellowWarn = color.New(color.FgYellow).SprintFunc()
-	boldText   = color.New(color.Bold).SprintFunc()
+	greenLine = color.New(color.FgGreen).SprintfFunc()
+	redLine   = color.New(color.FgRed).SprintfFunc()
+	boldText  = color.New(color.Bold).SprintFunc()
+	cyanText  = color.New(color.FgCyan).SprintFunc()
+	dimText   = color.New(color.Faint).SprintFunc()
 )
 
 // CalculateDiff prints a comparison report of schema mismatches.
@@ -48,82 +50,175 @@ func sortedEntityKeys(results map[string][]ComparisonResult) []string {
 	return keys
 }
 
-// formatSchemaStatus formats a schema name with its status (green checkmark or red cross with count)
-func formatSchemaStatus(schemaName string, mismatchCount int) string {
-	if mismatchCount == 0 {
-		return fmt.Sprintf("%s %s", schemaName, greenCheck("✓"))
-	}
-	return fmt.Sprintf("%s %s", schemaName, redCross(fmt.Sprintf("✗ %d", mismatchCount)))
-}
-
-// printSummary prints a two-column table showing entities and their schema statuses
+// printSummary prints a three-column table: Entity | Schema | Status
+// Each schema gets its own row, colored red if mismatches, green if perfect
 func printSummary(results map[string][]ComparisonResult) {
-	// Calculate max entity name width for alignment
-	maxEntityWidth := len("Entity Name")
+	fmt.Println(boldText("\n=== SUMMARY ==="))
+
+	// Calculate column widths
+	maxEntityWidth := len("Entity")
+	maxSchemaWidth := len("Schema")
 	sortedEntities := sortedEntityKeys(results)
+
 	for _, entityName := range sortedEntities {
 		if len(entityName) > maxEntityWidth {
 			maxEntityWidth = len(entityName)
 		}
+		for _, result := range results[entityName] {
+			if len(result.SchemaName) > maxSchemaWidth {
+				maxSchemaWidth = len(result.SchemaName)
+			}
+		}
 	}
 
-	// Limit max width to 50 characters
-	if maxEntityWidth > 50 {
-		maxEntityWidth = 50
+	// Limit widths
+	if maxEntityWidth > 30 {
+		maxEntityWidth = 30
+	}
+	if maxSchemaWidth > 40 {
+		maxSchemaWidth = 40
 	}
 
 	// Print header
-	fmt.Println(boldText("\n=== SUMMARY ==="))
-	fmt.Printf("%-*s | %s\n", maxEntityWidth, "Entity Name", "Schemas Compared")
-	fmt.Printf("%s-|-%s\n", strings.Repeat("-", maxEntityWidth), strings.Repeat("-", 50))
+	headerFormat := fmt.Sprintf("%%-%ds | %%-%ds | %%s\n", maxEntityWidth, maxSchemaWidth)
+	fmt.Printf(headerFormat, "Entity", "Schema", "Status")
+	fmt.Printf("%s-|-%s-|-%s\n",
+		strings.Repeat("-", maxEntityWidth),
+		strings.Repeat("-", maxSchemaWidth),
+		strings.Repeat("-", 10))
 
-	// Print each entity with its schema statuses
+	// Print each entity's schemas
 	for _, entityName := range sortedEntities {
 		comparisonResults := results[entityName]
-		schemaStatuses := make([]string, 0, len(comparisonResults))
 
+		// Check if ANY schema in this entity has mismatches
+		entityHasMismatches := false
 		for _, result := range comparisonResults {
+			if len(result.Mismatches) > 0 {
+				entityHasMismatches = true
+				break
+			}
+		}
+
+		// Print each schema
+		for idx, result := range comparisonResults {
 			mismatchCount := len(result.Mismatches)
-			schemaStatuses = append(schemaStatuses, formatSchemaStatus(result.SchemaName, mismatchCount))
-		}
 
-		// Truncate entity name if too long
-		displayEntityName := entityName
-		if len(entityName) > maxEntityWidth {
-			displayEntityName = entityName[:maxEntityWidth-3] + "..."
-		}
+			// Display entity name only on first row, then blank
+			var displayEntity string
+			if idx == 0 {
+				displayEntity = entityName
+				if len(entityName) > maxEntityWidth {
+					displayEntity = entityName[:maxEntityWidth-3] + "..."
+				}
+			} else {
+				displayEntity = "" // Blank for subsequent rows
+			}
 
-		fmt.Printf("%-*s | %s\n", maxEntityWidth, displayEntityName, strings.Join(schemaStatuses, " "))
+			displaySchema := result.SchemaName
+			if len(result.SchemaName) > maxSchemaWidth {
+				displaySchema = result.SchemaName[:maxSchemaWidth-3] + "..."
+			}
+
+			// Format status
+			var status string
+			if mismatchCount == 0 {
+				status = "✓"
+			} else {
+				status = fmt.Sprintf("✗ %d", mismatchCount)
+			}
+
+			// Color the entity name based on overall entity status
+			// Color the schema/status based on individual schema status
+			if idx == 0 {
+				// First row: color entity name based on overall entity status
+				entityFormatted := fmt.Sprintf("%-*s", maxEntityWidth, displayEntity)
+				if entityHasMismatches {
+					fmt.Print(redLine(entityFormatted))
+				} else {
+					fmt.Print(greenLine(entityFormatted))
+				}
+			} else {
+				// Subsequent rows: blank entity column
+				fmt.Printf("%-*s", maxEntityWidth, displayEntity)
+			}
+
+			// Color schema and status based on individual schema status
+			schemaStatusFormatted := fmt.Sprintf("%-*s | %s", maxSchemaWidth, displaySchema, status)
+			fmt.Print(" | ")
+			if mismatchCount == 0 {
+				fmt.Println(greenLine(schemaStatusFormatted))
+			} else {
+				fmt.Println(redLine(schemaStatusFormatted))
+			}
+		}
 	}
 }
 
-// printDetailedMismatches prints detailed information about each mismatch
+// printDetailedMismatches prints detailed mismatch information with Expected vs Received format
 func printDetailedMismatches(results map[string][]ComparisonResult) {
 	fmt.Println(boldText("=== DETAILED MISMATCHES ===\n"))
 
 	sortedEntities := sortedEntityKeys(results)
 	for _, entityName := range sortedEntities {
 		comparisonResults := results[entityName]
-		fmt.Printf("%s: %s\n", boldText("Entity"), entityName)
 
+		// Only print entity header if there are any mismatches
+		hasAnyMismatches := false
+		var sourceSchemaPath string
+		var sourceSchemaLine int
+
+		for _, result := range comparisonResults {
+			if len(result.Mismatches) > 0 {
+				hasAnyMismatches = true
+				// Get source schema info from first mismatch
+				if sourceSchemaPath == "" && len(result.Mismatches) > 0 {
+					sourceSchemaPath = result.Mismatches[0].SourceSchema
+					if result.Mismatches[0].SourceAttr != nil {
+						sourceSchemaLine = result.Mismatches[0].SourceAttr.StartingLineNumber
+					}
+				}
+				break
+			}
+		}
+
+		if !hasAnyMismatches {
+			continue
+		}
+
+		// Print entity and source schema location
+		fmt.Printf("%s: %s\n", boldText("Entity"), entityName)
+		if sourceSchemaPath != "" {
+			// Try to extract schema name from the first schema in entity
+			// For now, just show the source location
+			fmt.Printf("  %s\n\n", dimText(fmt.Sprintf("Source schema: %s (line %d)",
+				formatFilePath(sourceSchemaPath), sourceSchemaLine)))
+		}
+
+		// Print each schema's mismatches
 		for _, result := range comparisonResults {
 			mismatchCount := len(result.Mismatches)
 
-			// Print schema name with status
-			fmt.Printf("  %s: %s\n", boldText("Schema"), result.SchemaName)
-
 			if mismatchCount == 0 {
-				fmt.Printf("    %s\n\n", greenCheck("✓ No mismatches"))
-			} else {
-				fmt.Printf("    %s\n", redCross(fmt.Sprintf("✗ Mismatches found (%d):", mismatchCount)))
-				printMismatches(result.Mismatches)
-				fmt.Println() // Add spacing between schemas
+				continue // Skip schemas with no mismatches
 			}
+
+			// Print schema header
+			fmt.Printf("  %s: %s", boldText("Schema"), result.SchemaName)
+			// Add location using schema's actual starting line
+			fmt.Printf(" %s", dimText(fmt.Sprintf("(%s, line %d)",
+				formatFilePath(result.SchemaFilePath),
+				result.SchemaStartingLine)))
+			fmt.Println()
+			fmt.Printf("    %s\n\n", redLine("✗ %d mismatch(es) found:", mismatchCount))
+
+			printMismatches(result.Mismatches)
+			fmt.Println() // Add spacing between schemas
 		}
 	}
 }
 
-// printMismatches prints a sorted list of mismatches with detailed information
+// printMismatches prints mismatches in Expected vs Received format
 func printMismatches(mismatches []Mismatch) {
 	// Sort mismatches by Reason then by attribute name
 	sortedMismatches := make([]Mismatch, len(mismatches))
@@ -138,37 +233,102 @@ func printMismatches(mismatches []Mismatch) {
 
 	// Print each mismatch
 	for idx, mismatch := range sortedMismatches {
-		fmt.Printf("      %d. %s: %s\n", idx+1, boldText("Attribute"), mismatch.Attr.Name)
+		fmt.Printf("      %s %s\n",
+			redLine("%d.", idx+1),
+			boldText(fmt.Sprintf("Attribute: '%s'", mismatch.Attr.Name)))
 
-		// Color-code the reason based on type
-		reasonText := ""
-		switch mismatch.Reason {
-		case MismatchMissing:
-			reasonText = redCross(fmt.Sprintf("%s (required in source)", mismatch.Reason.String()))
-		case MismatchExtra:
-			reasonText = yellowWarn(fmt.Sprintf("%s (not in source)", mismatch.Reason.String()))
-		case MismatchIncorrect:
-			reasonText = redCross(fmt.Sprintf("%s type", mismatch.Reason.String()))
-		default:
-			reasonText = mismatch.Reason.String()
-		}
+		// Show location
+		fmt.Printf("         %s %s:%d\n",
+			dimText("Location:"),
+			formatFilePath(mismatch.ComparedSchema),
+			mismatch.Attr.StartingLineNumber)
 
-		fmt.Printf("         %s: %s\n", boldText("Reason"), reasonText)
+		fmt.Println() // spacing before details
 
-		// Print expected/correct values (skip for Extra mismatches)
-		if mismatch.Reason != MismatchExtra && len(mismatch.CorrectValue) > 0 {
-			expectedValue := strings.Join(mismatch.CorrectValue, ", ")
-			fmt.Printf("         %s: %s\n", boldText("Expected"), expectedValue)
-		}
-
-		// Print line number if available
-		if mismatch.Attr.StartingLineNumber > 0 {
-			fmt.Printf("         %s: %d\n", boldText("Line"), mismatch.Attr.StartingLineNumber)
-		}
+		// Print mismatch details based on type
+		printMismatchDetails(mismatch)
 
 		// Add spacing between mismatches
 		if idx < len(sortedMismatches)-1 {
 			fmt.Println()
 		}
 	}
+}
+
+// printMismatchDetails prints the Expected vs Received information
+func printMismatchDetails(mismatch Mismatch) {
+	switch mismatch.Reason {
+	case MismatchMissing:
+		// Attribute is missing from compared schema
+		fmt.Printf("         %s\n", redLine("Missing (required in source)"))
+		fmt.Println()
+
+		if mismatch.SourceAttr != nil && mismatch.SourceAttr.RawText != "" {
+			fmt.Printf("         %s  %s\n",
+				boldText("Expected:"),
+				mismatch.SourceAttr.RawText)
+		} else if len(mismatch.CorrectValue) > 0 {
+			fmt.Printf("         %s  %s\n",
+				boldText("Expected:"),
+				strings.Join(mismatch.CorrectValue, ", "))
+		}
+		fmt.Printf("         %s  %s\n",
+			boldText("Received:"),
+			redLine("(not present)"))
+
+	case MismatchExtra:
+		// Attribute exists in compared schema but not in source
+		fmt.Printf("         %s\n", redLine("Extra (not in source)"))
+		fmt.Println()
+
+		fmt.Printf("         %s  %s\n",
+			boldText("Expected:"),
+			"(not present)")
+		if mismatch.Attr.RawText != "" {
+			fmt.Printf("         %s  %s\n",
+				boldText("Received:"),
+				redLine(mismatch.Attr.RawText))
+		} else {
+			fmt.Printf("         %s  %s\n",
+				boldText("Received:"),
+				redLine(fmt.Sprintf("%s: %s", mismatch.Attr.Name, strings.Join(mismatch.Attr.Types, " | "))))
+		}
+
+	case MismatchIncorrect:
+		// Attribute has wrong type
+		fmt.Printf("         %s\n", redLine("Incorrect type"))
+		fmt.Println()
+
+		// Show expected from source
+		if mismatch.SourceAttr != nil && mismatch.SourceAttr.RawText != "" {
+			fmt.Printf("         %s  %s\n",
+				boldText("Expected:"),
+				mismatch.SourceAttr.RawText)
+		} else if len(mismatch.CorrectValue) > 0 {
+			fmt.Printf("         %s  %s: %s\n",
+				boldText("Expected:"),
+				mismatch.Attr.Name,
+				strings.Join(mismatch.CorrectValue, " | "))
+		}
+
+		// Show received (actual incorrect value)
+		if mismatch.Attr.RawText != "" {
+			fmt.Printf("         %s  %s\n",
+				boldText("Received:"),
+				redLine(mismatch.Attr.RawText))
+		} else {
+			fmt.Printf("         %s  %s\n",
+				boldText("Received:"),
+				redLine(strings.Join(mismatch.Attr.Types, " | ")))
+		}
+	}
+}
+
+// formatFilePath formats file path to be more readable
+func formatFilePath(path string) string {
+	if path == "" {
+		return "unknown"
+	}
+	// Just return the base name for cleaner output
+	return filepath.Base(path)
 }

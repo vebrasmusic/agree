@@ -75,9 +75,9 @@ func TestCompareEntities(t *testing.T) {
 			expectedError: false,
 			expected: map[string][]ComparisonResult{
 				"user": {
-					{SchemaName: "UserPartial", Mismatches: []Mismatch{}},
-					{SchemaName: "UserComplete", Mismatches: []Mismatch{}},
-					{SchemaName: "UserUpdate", Mismatches: []Mismatch{}},
+					{SchemaName: "UserPartial", SchemaStartingLine: 20, SchemaFilePath: "models/user.go", Mismatches: []Mismatch{}},
+					{SchemaName: "UserComplete", SchemaStartingLine: 30, SchemaFilePath: "models/user.go", Mismatches: []Mismatch{}},
+					{SchemaName: "UserUpdate", SchemaStartingLine: 40, SchemaFilePath: "models/user.go", Mismatches: []Mismatch{}},
 				},
 			},
 		},
@@ -141,7 +141,9 @@ func TestCompareEntities(t *testing.T) {
 			expected: map[string][]ComparisonResult{
 				"product": {
 					{
-						SchemaName: "ProductWithExtra",
+						SchemaName:         "ProductWithExtra",
+						SchemaStartingLine: 20,
+						SchemaFilePath:     "models/product.go",
 						Mismatches: []Mismatch{
 							{
 								Reason: MismatchExtra,
@@ -150,21 +152,34 @@ func TestCompareEntities(t *testing.T) {
 									StartingLineNumber: 23,
 									Types:              []string{"int"},
 								},
+								SourceSchema:   "models/product.go",
+								ComparedSchema: "models/product.go",
 							},
 						},
 					},
 					{
-						SchemaName: "ProductMissingField",
+						SchemaName:         "ProductMissingField",
+						SchemaStartingLine: 30,
+						SchemaFilePath:     "models/product.go",
 						Mismatches: []Mismatch{
 							{
 								Reason:       MismatchMissing,
 								Attr:         core.Attribute{Name: "in_stock", StartingLineNumber: 15, Types: []string{"bool"}},
 								CorrectValue: []string{"bool"},
+								SourceAttr: &core.Attribute{
+									Name:               "in_stock",
+									StartingLineNumber: 15,
+									Types:              []string{"bool"},
+								},
+								SourceSchema:   "models/product.go",
+								ComparedSchema: "models/product.go",
 							},
 						},
 					},
 					{
-						SchemaName: "ProductWrongType",
+						SchemaName:         "ProductWrongType",
+						SchemaStartingLine: 40,
+						SchemaFilePath:     "models/product.go",
 						Mismatches: []Mismatch{
 							{
 								Reason: MismatchIncorrect,
@@ -174,6 +189,13 @@ func TestCompareEntities(t *testing.T) {
 									Types:              []string{"int"},
 								},
 								CorrectValue: []string{"float64"},
+								SourceAttr: &core.Attribute{
+									Name:               "price",
+									StartingLineNumber: 13,
+									Types:              []string{"float64"},
+								},
+								SourceSchema:   "models/product.go",
+								ComparedSchema: "models/product.go",
 							},
 						},
 					},
