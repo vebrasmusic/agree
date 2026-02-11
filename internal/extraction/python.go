@@ -6,11 +6,12 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/vebrasmusic/agree/internal/core"
 )
 
-func ExtractPythonEntities(filePath string) (*core.Dto, error) {
+func ExtractPythonEntities(rootPath, globPattern string, excludeDirs []string) (*core.Dto, error) {
 	workDir := filepath.Clean("parsers/python")
 
 	build := exec.Command("docker", "build", "-t", "agree-python-parser", ".")
@@ -29,7 +30,33 @@ func ExtractPythonEntities(filePath string) (*core.Dto, error) {
 		return nil, err
 	}
 
-	run := exec.Command("docker", "run", "--rm", "agree-python-parser")
+	absRoot, err := filepath.Abs(rootPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if globPattern == "" {
+		globPattern = "**/*.py"
+	}
+
+	volumeArg := fmt.Sprintf("%s:/work", absRoot)
+	runArgs := []string{
+		"run", "--rm",
+		"-v", volumeArg,
+		"agree-python-parser",
+		"python", "/app/main.py",
+		"/work",
+		"--glob", globPattern,
+	}
+	for _, dir := range excludeDirs {
+		dir = strings.TrimSpace(dir)
+		if dir == "" {
+			continue
+		}
+		runArgs = append(runArgs, "--exclude-dir", dir)
+	}
+
+	run := exec.Command("docker", runArgs...)
 	runOut, err := run.CombinedOutput()
 	if err != nil {
 		var exitErr *exec.ExitError

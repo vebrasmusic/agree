@@ -329,3 +329,6 @@ $RECYCLE.BIN/
 *.lnk
 
 # End of https://mrkandreev.name/snippets/gitignore-generator/#Go,Node,macOS,Python,Windows
+
+# Local test repo for agree
+test_repo/

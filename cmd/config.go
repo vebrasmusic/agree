@@ -1,0 +1,33 @@
+package cmd
+
+import (
+	"errors"
+	"path/filepath"
+	"strings"
+
+	"github.com/spf13/viper"
+)
+
+func initConfig() {
+	viper.SetConfigName("agree")
+	viper.SetConfigType("toml")
+	rootPath := strings.TrimSpace(viper.GetString("root"))
+	if rootPath == "" {
+		rootPath = "."
+	}
+	if absRoot, err := filepath.Abs(rootPath); err == nil {
+		rootPath = absRoot
+	}
+	viper.AddConfigPath(rootPath)
+
+	viper.SetDefault("glob", "**/*.py")
+	viper.SetDefault("exclude_dirs", []string{})
+	viper.SetDefault("always_verbose", false)
+
+	if err := viper.ReadInConfig(); err != nil {
+		var configNotFound viper.ConfigFileNotFoundError
+		if errors.As(err, &configNotFound) {
+			return
+		}
+	}
+}

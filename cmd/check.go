@@ -5,9 +5,11 @@ package cmd
 
 import (
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 	"github.com/vebrasmusic/agree/internal/comparison"
 	"github.com/vebrasmusic/agree/internal/extraction"
 )
@@ -23,7 +25,25 @@ var checkCmd = &cobra.Command{
 			fmt.Printf("\nCommand completed in %v\n", time.Since(start))
 		}()
 
-		dto, err := extraction.ExtractPythonEntities("../parsers/python/agree/examples")
+		globPattern := viper.GetString("glob")
+		excludeDirs := viper.GetStringSlice("exclude_dirs")
+		alwaysVerbose := viper.GetBool("always_verbose")
+
+		verboseFlag, _ := cmd.Flags().GetBool("verbose")
+		if cmd.Flags().Changed("verbose") {
+			alwaysVerbose = verboseFlag
+		}
+
+		rootPath := viper.GetString("root")
+		if rootPath == "" {
+			var err error
+			rootPath, err = os.Getwd()
+			if err != nil {
+				panic(err)
+			}
+		}
+
+		dto, err := extraction.ExtractPythonEntities(rootPath, globPattern, excludeDirs)
 		if err != nil {
 			panic(err)
 		}
@@ -38,9 +58,7 @@ var checkCmd = &cobra.Command{
 			panic(err)
 		}
 
-		// Get verbose flag and generate diff output
-		verboseFlag, _ := cmd.Flags().GetBool("verbose")
-		diffOutput, err := comparison.CalculateDiff(comparisons, verboseFlag)
+		diffOutput, err := comparison.CalculateDiff(comparisons, alwaysVerbose)
 		if err != nil {
 			panic(err)
 		}
