@@ -141,6 +141,7 @@ dist
 .AppleDouble
 .LSOverride
 .idea/
+.codex/
 
 # Icon must end with two \r
 Icon

@@ -28,7 +28,7 @@ type Mismatch struct {
 	Attr           core.Attribute
 	Reason         MismatchReason
 	Context        map[string]any
-	CorrectValue   []string
+	CorrectValue   []core.ParsedType
 	SourceAttr     *core.Attribute // The source attribute (for Missing/Incorrect types)
 	SourceSchema   string          // File path of source schema
 	ComparedSchema string          // File path of compared schema
@@ -36,8 +36,8 @@ type Mismatch struct {
 
 // output of the CompareEntities method, contains og schema being referred and any Mismatches it may have
 type ComparisonResult struct {
-	SchemaName             string
-	SchemaStartingLine     int
-	SchemaFilePath         string
-	Mismatches             []Mismatch
+	SchemaName         string
+	SchemaStartingLine int
+	SchemaFilePath     string
+	Mismatches         []Mismatch
 }

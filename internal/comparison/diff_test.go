@@ -82,10 +82,10 @@ func TestCalculateDiff_WithMismatches(t *testing.T) {
 						Attr: core.Attribute{
 							Name:               "price",
 							StartingLineNumber: 54,
-							Types:              []string{"int"},
+							Types:              core.ParseParsedTypes([]string{"int"}),
 						},
 						Reason:       MismatchIncorrect,
-						CorrectValue: []string{"float"},
+						CorrectValue: core.ParseParsedTypes([]string{"float"}),
 					},
 				},
 			},
@@ -122,7 +122,7 @@ func TestCalculateDiff_VerboseMode(t *testing.T) {
 						Attr: core.Attribute{
 							Name:               "phone",
 							StartingLineNumber: 50,
-							Types:              []string{"str"},
+							Types:              core.ParseParsedTypes([]string{"str"}),
 						},
 						Reason:         MismatchExtra,
 						CorrectValue:   nil,
@@ -182,17 +182,17 @@ func TestCalculateDiff_AllMismatchTypes(t *testing.T) {
 						Attr: core.Attribute{
 							Name:               "missing_field",
 							StartingLineNumber: 10,
-							Types:              []string{"str"},
+							Types:              core.ParseParsedTypes([]string{"str"}),
 						},
 						Reason:         MismatchMissing,
-						CorrectValue:   []string{"str"},
+						CorrectValue:   core.ParseParsedTypes([]string{"str"}),
 						ComparedSchema: "orders.py",
 					},
 					{
 						Attr: core.Attribute{
 							Name:               "extra_field",
 							StartingLineNumber: 20,
-							Types:              []string{"int"},
+							Types:              core.ParseParsedTypes([]string{"int"}),
 						},
 						Reason:         MismatchExtra,
 						CorrectValue:   nil,
@@ -202,10 +202,10 @@ func TestCalculateDiff_AllMismatchTypes(t *testing.T) {
 						Attr: core.Attribute{
 							Name:               "wrong_type_field",
 							StartingLineNumber: 30,
-							Types:              []string{"str"},
+							Types:              core.ParseParsedTypes([]string{"str"}),
 						},
 						Reason:         MismatchIncorrect,
-						CorrectValue:   []string{"int"},
+						CorrectValue:   core.ParseParsedTypes([]string{"int"}),
 						ComparedSchema: "orders.py",
 					},
 				},
@@ -301,15 +301,15 @@ func TestCalculateDiff_MultipleTypesInCorrectValue(t *testing.T) {
 						Attr: core.Attribute{
 							Name:               "flexible_field",
 							StartingLineNumber: 15,
-							Types:              []string{"str"},
+							Types:              core.ParseParsedTypes([]string{"str"}),
 							RawText:            "flexible_field: str",
 						},
 						Reason:       MismatchIncorrect,
-						CorrectValue: []string{"str", "int", "float"},
+						CorrectValue: core.ParseParsedTypes([]string{"str", "int", "float"}),
 						SourceAttr: &core.Attribute{
 							Name:               "flexible_field",
 							StartingLineNumber: 10,
-							Types:              []string{"str", "int", "float"},
+							Types:              core.ParseParsedTypes([]string{"str", "int", "float"}),
 							RawText:            "flexible_field: str | int | float",
 						},
 						SourceSchema:   "test.py",
@@ -378,7 +378,6 @@ func TestSortedEntityKeys(t *testing.T) {
 		}
 	}
 }
-
 
 func TestCalculateDiff_VerboseWithNoMismatches(t *testing.T) {
 	results := map[string][]ComparisonResult{
@@ -482,16 +481,16 @@ func TestCalculateDiff_MismatchesFound(t *testing.T) {
 						Attr: core.Attribute{
 							Name:               "price",
 							StartingLineNumber: 24,
-							Types:              []string{"int"},
+							Types:              core.ParseParsedTypes([]string{"int"}),
 							RawText:            "price: int",
 						},
 						Reason:         MismatchIncorrect,
-						CorrectValue:   []string{"float"},
+						CorrectValue:   core.ParseParsedTypes([]string{"float"}),
 						ComparedSchema: "products.py",
 						SourceAttr: &core.Attribute{
 							Name:               "price",
 							StartingLineNumber: 15,
-							Types:              []string{"float"},
+							Types:              core.ParseParsedTypes([]string{"float"}),
 							RawText:            "price: float",
 						},
 					},
@@ -553,16 +552,16 @@ func TestCalculateDiff_MismatchSorting(t *testing.T) {
 						Attr: core.Attribute{
 							Name:               "zebra_field",
 							StartingLineNumber: 30,
-							Types:              []string{"str"},
+							Types:              core.ParseParsedTypes([]string{"str"}),
 						},
 						Reason:       MismatchIncorrect,
-						CorrectValue: []string{"int"},
+						CorrectValue: core.ParseParsedTypes([]string{"int"}),
 					},
 					{
 						Attr: core.Attribute{
 							Name:               "extra_field",
 							StartingLineNumber: 20,
-							Types:              []string{"str"},
+							Types:              core.ParseParsedTypes([]string{"str"}),
 						},
 						Reason:       MismatchExtra,
 						CorrectValue: nil,
@@ -571,10 +570,10 @@ func TestCalculateDiff_MismatchSorting(t *testing.T) {
 						Attr: core.Attribute{
 							Name:               "apple_field",
 							StartingLineNumber: 10,
-							Types:              []string{"str"},
+							Types:              core.ParseParsedTypes([]string{"str"}),
 						},
 						Reason:       MismatchMissing,
-						CorrectValue: []string{"str"},
+						CorrectValue: core.ParseParsedTypes([]string{"str"}),
 					},
 				},
 			},

@@ -96,12 +96,12 @@ func CompareEntities(entities []core.Entity) (map[string][]ComparisonResult, err
 	return results, nil
 }
 
-func createAttrMap(s core.Schema) (map[string]map[string]struct{}, map[string][]string) {
-	lookupMap := make(map[string]map[string]struct{})
-	typesMap := make(map[string][]string)
+func createAttrMap(s core.Schema) (map[string]map[core.ParsedType]struct{}, map[string][]core.ParsedType) {
+	lookupMap := make(map[string]map[core.ParsedType]struct{})
+	typesMap := make(map[string][]core.ParsedType)
 
 	for _, attr := range s.Attributes {
-		set := make(map[string]struct{})
+		set := make(map[core.ParsedType]struct{})
 
 		for _, t := range attr.Types {
 			set[t] = struct{}{}

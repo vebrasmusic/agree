@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/fatih/color"
+	"github.com/vebrasmusic/agree/internal/core"
 )
 
 // DiffOutput contains formatted diff output ready for printing
@@ -321,7 +322,7 @@ func formatMismatchDetails(mismatch Mismatch) string {
 		} else if len(mismatch.CorrectValue) > 0 {
 			output.WriteString(fmt.Sprintf("         %s  %s\n",
 				boldText("Expected:"),
-				strings.Join(mismatch.CorrectValue, ", ")))
+				joinParsedTypes(mismatch.CorrectValue, ", ")))
 		}
 		output.WriteString(fmt.Sprintf("         %s  %s\n",
 			boldText("Received:"),
@@ -342,7 +343,7 @@ func formatMismatchDetails(mismatch Mismatch) string {
 		} else {
 			output.WriteString(fmt.Sprintf("         %s  %s\n",
 				boldText("Received:"),
-				redLine(fmt.Sprintf("%s: %s", mismatch.Attr.Name, strings.Join(mismatch.Attr.Types, " | ")))))
+				redLine(fmt.Sprintf("%s: %s", mismatch.Attr.Name, joinParsedTypes(mismatch.Attr.Types, " | ")))))
 		}
 
 	case MismatchIncorrect:
@@ -359,7 +360,7 @@ func formatMismatchDetails(mismatch Mismatch) string {
 			output.WriteString(fmt.Sprintf("         %s  %s: %s\n",
 				boldText("Expected:"),
 				mismatch.Attr.Name,
-				strings.Join(mismatch.CorrectValue, " | ")))
+				joinParsedTypes(mismatch.CorrectValue, " | ")))
 		}
 
 		// Show received (actual incorrect value)
@@ -370,11 +371,15 @@ func formatMismatchDetails(mismatch Mismatch) string {
 		} else {
 			output.WriteString(fmt.Sprintf("         %s  %s\n",
 				boldText("Received:"),
-				redLine(strings.Join(mismatch.Attr.Types, " | "))))
+				redLine(joinParsedTypes(mismatch.Attr.Types, " | "))))
 		}
 	}
 
 	return output.String()
+}
+
+func joinParsedTypes(types []core.ParsedType, sep string) string {
+	return strings.Join(core.ParsedTypesToStrings(types), sep)
 }
 
 // formatFilePath formats file path to be more readable

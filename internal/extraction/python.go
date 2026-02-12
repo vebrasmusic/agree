@@ -72,8 +72,9 @@ func ExtractPythonEntities(rootPath, globPattern string, excludeDirs []string) (
 	var dto core.Dto
 	err = json.Unmarshal(runOut, &dto)
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
+	core.NormalizeDtoTypes(&dto)
 
 	return &dto, nil
 }
