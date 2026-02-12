@@ -4,6 +4,7 @@ Copyright © 2026 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
+	"fmt"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -15,6 +16,26 @@ var rootCmd = &cobra.Command{
 	Use:   "agree",
 	Short: "",
 	Long:  ``,
+	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+		if cmd.Name() == "init" {
+			return nil
+		}
+		if configFileErr != nil {
+			return configFileErr
+		}
+		if configFileUsed != "" {
+			return nil
+		}
+
+		flagNames := []string{"root", "glob", "exclude-dirs", "always-verbose"}
+		for _, name := range flagNames {
+			if cmd.Flags().Changed(name) {
+				return nil
+			}
+		}
+
+		return fmt.Errorf("no agree.toml found and no config flags provided; run `agree init` or pass flags")
+	},
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.

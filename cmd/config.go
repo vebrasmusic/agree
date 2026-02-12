@@ -8,6 +8,11 @@ import (
 	"github.com/spf13/viper"
 )
 
+var (
+	configFileUsed string
+	configFileErr  error
+)
+
 func initConfig() {
 	viper.SetConfigName("agree")
 	viper.SetConfigType("toml")
@@ -29,5 +34,9 @@ func initConfig() {
 		if errors.As(err, &configNotFound) {
 			return
 		}
+		configFileErr = err
+		return
 	}
+
+	configFileUsed = viper.ConfigFileUsed()
 }
