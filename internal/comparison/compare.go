@@ -79,8 +79,11 @@ func CompareEntities(entities []core.Entity) (map[string][]ComparisonResult, err
 			}
 
 			mismatchSlice := make([]Mismatch, 0, len(mismatches))
-			for _, m := range mismatches {
-				mismatchSlice = append(mismatchSlice, m...)
+			reasons := []MismatchReason{MismatchMissing, MismatchExtra, MismatchIncorrect}
+			for _, reason := range reasons {
+				if m, ok := mismatches[reason]; ok {
+					mismatchSlice = append(mismatchSlice, m...)
+				}
 			}
 
 			results[string(ent.Name)] = append(results[string(ent.Name)], ComparisonResult{
@@ -96,12 +99,12 @@ func CompareEntities(entities []core.Entity) (map[string][]ComparisonResult, err
 	return results, nil
 }
 
-func createAttrMap(s core.Schema) (map[string]map[string]struct{}, map[string][]string) {
-	lookupMap := make(map[string]map[string]struct{})
-	typesMap := make(map[string][]string)
+func createAttrMap(s core.Schema) (map[string]map[core.ParsedType]struct{}, map[string][]core.ParsedType) {
+	lookupMap := make(map[string]map[core.ParsedType]struct{})
+	typesMap := make(map[string][]core.ParsedType)
 
 	for _, attr := range s.Attributes {
-		set := make(map[string]struct{})
+		set := make(map[core.ParsedType]struct{})
 
 		for _, t := range attr.Types {
 			set[t] = struct{}{}
