@@ -79,8 +79,11 @@ func CompareEntities(entities []core.Entity) (map[string][]ComparisonResult, err
 			}
 
 			mismatchSlice := make([]Mismatch, 0, len(mismatches))
-			for _, m := range mismatches {
-				mismatchSlice = append(mismatchSlice, m...)
+			reasons := []MismatchReason{MismatchMissing, MismatchExtra, MismatchIncorrect}
+			for _, reason := range reasons {
+				if m, ok := mismatches[reason]; ok {
+					mismatchSlice = append(mismatchSlice, m...)
+				}
 			}
 
 			results[string(ent.Name)] = append(results[string(ent.Name)], ComparisonResult{

@@ -6,25 +6,60 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"time"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"github.com/vebrasmusic/agree/internal/comparison"
+	"github.com/vebrasmusic/agree/internal/core"
 	"github.com/vebrasmusic/agree/internal/extraction"
 )
+
+type entityExtractor func(rootPath, globPattern string, excludeDirs []string) (*core.Dto, error)
+
+func buildCheckOutput(
+	rootPath string,
+	globPattern string,
+	excludeDirs []string,
+	verbose bool,
+	extract entityExtractor,
+) (string, error) {
+	dto, err := extract(rootPath, globPattern, excludeDirs)
+	if err != nil {
+		return "", err
+	}
+
+	entities, err := comparison.ConsolidateMaps(dto)
+	if err != nil {
+		return "", err
+	}
+
+	comparisons, err := comparison.CompareEntities(entities)
+	if err != nil {
+		return "", err
+	}
+
+	diffOutput, err := comparison.CalculateDiff(comparisons, verbose)
+	if err != nil {
+		return "", err
+	}
+
+	var output strings.Builder
+	output.WriteString(diffOutput.StatusMessage)
+	output.WriteString(diffOutput.Summary)
+	if diffOutput.Details != "" {
+		output.WriteString(diffOutput.Details)
+	}
+
+	return output.String(), nil
+}
 
 // checkCmd represents the check command
 var checkCmd = &cobra.Command{
 	Use:   "check",
 	Short: "",
 	Long:  ``,
-	Run: func(cmd *cobra.Command, args []string) {
-		start := time.Now()
-		defer func() {
-			fmt.Printf("\nCommand completed in %v\n", time.Since(start))
-		}()
-
+	RunE: func(cmd *cobra.Command, args []string) error {
 		globPattern := viper.GetString("glob")
 		excludeDirs := viper.GetStringSlice("exclude_dirs")
 		alwaysVerbose := viper.GetBool("always_verbose")
@@ -39,36 +74,23 @@ var checkCmd = &cobra.Command{
 			var err error
 			rootPath, err = os.Getwd()
 			if err != nil {
-				panic(err)
+				return err
 			}
 		}
 
-		dto, err := extraction.ExtractPythonEntities(rootPath, globPattern, excludeDirs)
+		output, err := buildCheckOutput(
+			rootPath,
+			globPattern,
+			excludeDirs,
+			alwaysVerbose,
+			extraction.ExtractPythonEntities,
+		)
 		if err != nil {
-			panic(err)
+			return err
 		}
 
-		entities, err := comparison.ConsolidateMaps(dto)
-		if err != nil {
-			panic(err)
-		}
-
-		comparisons, err := comparison.CompareEntities(entities)
-		if err != nil {
-			panic(err)
-		}
-
-		diffOutput, err := comparison.CalculateDiff(comparisons, alwaysVerbose)
-		if err != nil {
-			panic(err)
-		}
-
-		// Print the diff output
-		fmt.Print(diffOutput.StatusMessage)
-		fmt.Print(diffOutput.Summary)
-		if diffOutput.Details != "" {
-			fmt.Print(diffOutput.Details)
-		}
+		fmt.Print(output)
+		return nil
 	},
 }
 
