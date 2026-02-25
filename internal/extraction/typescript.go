@@ -19,7 +19,7 @@ func typeScriptParserSpec() parserSpec {
 		Language:      LanguageTypeScript,
 		DockerImage:   "agree-typescript-parser",
 		ParserRelPath: "parsers/typescript",
-		Entrypoint:    []string{"node", "/app/main.mjs"},
+		Entrypoint:    []string{"node", "--import", "tsx", "/app/main.ts"},
 		DefaultGlob:   "**/*.{ts,tsx}",
 	}
 }

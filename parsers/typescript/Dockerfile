@@ -8,4 +8,4 @@ RUN npm install --omit=dev
 COPY . /app
 
 ENTRYPOINT []
-CMD ["node", "main.mjs", "/work", "--glob", "**/*.{ts,tsx}"]
+CMD ["node", "--import", "tsx", "main.ts", "/work", "--glob", "**/*.{ts,tsx}"]

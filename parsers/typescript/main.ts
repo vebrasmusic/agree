@@ -1,12 +1,69 @@
 import fs from "node:fs";
 import path from "node:path";
 import fg from "fast-glob";
-import { Node, Project, SyntaxKind } from "ts-morph";
+import {
+  Node,
+  Project,
+  SyntaxKind,
+  type CommentRange,
+  type Expression,
+  type ObjectLiteralExpression,
+  type PropertySignature,
+  type SourceFile,
+  type TypeNode,
+  type TypeReferenceNode,
+} from "ts-morph";
+
+type AgreeType = 0 | 1 | 2;
+type TypeToken = string;
+type AgreeTagKind = "source" | "some" | "all";
+
+interface ParsedArgs {
+  path: string;
+  glob: string;
+  excludeDirs: string[];
+}
+
+interface Attribute {
+  name: string;
+  starting_line_number: number;
+  types: TypeToken[];
+  raw_text: string;
+}
+
+interface Schema {
+  name: string;
+  starting_line_number: number;
+  agree_type: AgreeType;
+  attributes: Attribute[];
+  file_path: string;
+}
+
+type EntitySchemas = Record<string, Schema[]>;
+
+interface ParserOutput {
+  multi_maps: EntitySchemas[];
+}
+
+interface AgreeTag {
+  entity: string;
+  agreeType: AgreeType;
+}
+
+interface AgreeTagTarget {
+  getLeadingCommentRanges(): CommentRange[];
+  getStart(): number;
+}
 
 const AGREE_TAG_PATTERN = /\[agree:([a-zA-Z0-9_-]+):(source|some|all|strict)\]/i;
-const WRAPPER_NAMES = new Set(["optional", "nullable", "nullish", "array"]);
+const WRAPPER_NAMES = new Set<string>(["optional", "nullable", "nullish", "array"]);
+const AGREE_TYPE_MAP: Record<AgreeTagKind, AgreeType> = {
+  source: 0,
+  some: 1,
+  all: 2,
+};
 
-function main() {
+function main(): void {
   const args = parseArgs(process.argv.slice(2));
   const root = path.resolve(args.path);
 
@@ -23,7 +80,7 @@ function main() {
     skipAddingFilesFromTsConfig: true,
   });
 
-  const multiMaps = [];
+  const multiMaps: EntitySchemas[] = [];
 
   for (const filePath of files) {
     const sourceText = fs.readFileSync(filePath, "utf8");
@@ -36,15 +93,16 @@ function main() {
     }
   }
 
-  process.stdout.write(JSON.stringify({ multi_maps: multiMaps }));
+  const output: ParserOutput = { multi_maps: multiMaps };
+  process.stdout.write(JSON.stringify(output));
 }
 
-function parseArgs(argv) {
+function parseArgs(argv: string[]): ParsedArgs {
   if (argv.length === 0) {
     throw new Error("missing path argument");
   }
 
-  const out = {
+  const out: ParsedArgs = {
     path: argv[0],
     glob: "**/*.{ts,tsx}",
     excludeDirs: [],
@@ -70,12 +128,12 @@ function parseArgs(argv) {
   return out;
 }
 
-function normalizeExclude(entry) {
+function normalizeExclude(entry: string): string {
   return entry.trim().replace(/^[/\\]+|[/\\]+$/g, "").replace(/\\/g, "/");
 }
 
-function buildIgnorePatterns(excludeDirs) {
-  const patterns = [];
+function buildIgnorePatterns(excludeDirs: string[]): string[] {
+  const patterns: string[] = [];
   for (const raw of excludeDirs) {
     const dir = normalizeExclude(raw);
     if (!dir) {
@@ -87,8 +145,8 @@ function buildIgnorePatterns(excludeDirs) {
   return patterns;
 }
 
-function extractEntitiesFromSourceFile(sourceFile, sourceText, relPath) {
-  const entities = {};
+function extractEntitiesFromSourceFile(sourceFile: SourceFile, sourceText: string, relPath: string): EntitySchemas {
+  const entities: EntitySchemas = {};
 
   for (const iface of sourceFile.getInterfaces()) {
     const tag = parseAgreeTag(iface, sourceText);
@@ -96,7 +154,7 @@ function extractEntitiesFromSourceFile(sourceFile, sourceText, relPath) {
       continue;
     }
 
-    const attrs = [];
+    const attrs: Attribute[] = [];
     for (const member of iface.getMembers()) {
       if (!Node.isPropertySignature(member)) {
         continue;
@@ -127,7 +185,7 @@ function extractEntitiesFromSourceFile(sourceFile, sourceText, relPath) {
       continue;
     }
 
-    const attrs = [];
+    const attrs: Attribute[] = [];
     for (const member of typeNode.getMembers()) {
       if (!Node.isPropertySignature(member)) {
         continue;
@@ -178,9 +236,9 @@ function extractEntitiesFromSourceFile(sourceFile, sourceText, relPath) {
   return entities;
 }
 
-function parseAgreeTag(node, sourceText) {
+function parseAgreeTag(node: AgreeTagTarget, sourceText: string): AgreeTag | null {
   const ranges = node.getLeadingCommentRanges();
-  if (!ranges || ranges.length === 0) {
+  if (ranges.length === 0) {
     return null;
   }
 
@@ -201,22 +259,20 @@ function parseAgreeTag(node, sourceText) {
 
     const kindRaw = match[2].toLowerCase();
     const kind = kindRaw === "strict" ? "all" : kindRaw;
-    const agreeTypeMap = {
-      source: 0,
-      some: 1,
-      all: 2,
-    };
+    if (kind !== "source" && kind !== "some" && kind !== "all") {
+      continue;
+    }
 
     return {
       entity: match[1],
-      agreeType: agreeTypeMap[kind],
+      agreeType: AGREE_TYPE_MAP[kind],
     };
   }
 
   return null;
 }
 
-function buildPropertyAttribute(member, sourceFile) {
+function buildPropertyAttribute(member: PropertySignature, sourceFile: SourceFile): Attribute | null {
   const nameNode = member.getNameNode();
   if (!nameNode) {
     return null;
@@ -233,7 +289,7 @@ function buildPropertyAttribute(member, sourceFile) {
   };
 }
 
-function parseTypeNode(node) {
+function parseTypeNode(node: TypeNode | undefined): TypeToken[] {
   if (!node) {
     return ["unknown"];
   }
@@ -252,35 +308,37 @@ function parseTypeNode(node) {
     case SyntaxKind.NullKeyword:
       return ["null"];
     case SyntaxKind.ArrayType: {
-      const element = node.getElementTypeNode();
+      const element = (node as TypeNode & { getElementTypeNode(): TypeNode }).getElementTypeNode();
       return dedupe(["array", ...parseTypeNode(element)]);
     }
     case SyntaxKind.TupleType: {
-      const out = ["tuple"];
-      for (const el of node.getElements()) {
+      const out: TypeToken[] = ["tuple"];
+      const elements = (node as TypeNode & { getElements(): TypeNode[] }).getElements();
+      for (const el of elements) {
         out.push(...parseTypeNode(el));
       }
       return dedupe(out);
     }
     case SyntaxKind.ParenthesizedType:
-      return parseTypeNode(node.getTypeNode());
+      return parseTypeNode((node as TypeNode & { getTypeNode(): TypeNode }).getTypeNode());
     case SyntaxKind.UnionType: {
-      const unionTypes = node.getTypeNodes();
-      const out = [];
+      const unionTypes = (node as TypeNode & { getTypeNodes(): TypeNode[] }).getTypeNodes();
+      const out: TypeToken[] = [];
       for (const item of unionTypes) {
         out.push(...parseTypeNode(item));
       }
       return dedupe(out);
     }
     case SyntaxKind.IntersectionType: {
-      const out = [];
-      for (const item of node.getTypeNodes()) {
+      const out: TypeToken[] = [];
+      const typeNodes = (node as TypeNode & { getTypeNodes(): TypeNode[] }).getTypeNodes();
+      for (const item of typeNodes) {
         out.push(...parseTypeNode(item));
       }
       return dedupe(out);
     }
     case SyntaxKind.LiteralType: {
-      const literal = node.getLiteral();
+      const literal = (node as TypeNode & { getLiteral(): Expression }).getLiteral();
       if (literal.getKind() === SyntaxKind.NullKeyword || literal.getKind() === SyntaxKind.UndefinedKeyword) {
         return ["null"];
       }
@@ -296,7 +354,10 @@ function parseTypeNode(node) {
       return ["enum"];
     }
     case SyntaxKind.TypeLiteral: {
-      const out = ["object"];
+      if (!Node.isTypeLiteral(node)) {
+        return ["unknown"];
+      }
+      const out: TypeToken[] = ["object"];
       for (const member of node.getMembers()) {
         if (!Node.isPropertySignature(member)) {
           continue;
@@ -306,13 +367,13 @@ function parseTypeNode(node) {
       return dedupe(out);
     }
     case SyntaxKind.TypeReference:
-      return parseTypeReference(node);
+      return parseTypeReference(node as TypeReferenceNode);
     default:
       return ["unknown"];
   }
 }
 
-function parseTypeReference(node) {
+function parseTypeReference(node: TypeReferenceNode): TypeToken[] {
   const name = node.getTypeName().getText();
   const lower = name.toLowerCase();
   const args = node.getTypeArguments();
@@ -330,7 +391,7 @@ function parseTypeReference(node) {
     return dedupe(["set", ...parseTypeNode(args[0])]);
   }
   if (lower === "record") {
-    const out = ["object"];
+    const out: TypeToken[] = ["object"];
     for (const arg of args) {
       out.push(...parseTypeNode(arg));
     }
@@ -341,7 +402,7 @@ function parseTypeReference(node) {
     return ["date"];
   }
 
-  const primitiveAliases = {
+  const primitiveAliases: Record<string, TypeToken[]> = {
     string: ["string"],
     number: ["number"],
     boolean: ["boolean"],
@@ -352,7 +413,7 @@ function parseTypeReference(node) {
   return primitiveAliases[lower] ?? ["unknown"];
 }
 
-function findRootZodObjectLiteral(expr) {
+function findRootZodObjectLiteral(expr: Expression | undefined): ObjectLiteralExpression | null {
   if (!expr) {
     return null;
   }
@@ -388,8 +449,8 @@ function findRootZodObjectLiteral(expr) {
   return null;
 }
 
-function parseZodObjectAttributes(objectLiteral, sourceFile) {
-  const attrs = [];
+function parseZodObjectAttributes(objectLiteral: ObjectLiteralExpression, sourceFile: SourceFile): Attribute[] {
+  const attrs: Attribute[] = [];
 
   for (const prop of objectLiteral.getProperties()) {
     if (!Node.isPropertyAssignment(prop)) {
@@ -409,7 +470,7 @@ function parseZodObjectAttributes(objectLiteral, sourceFile) {
   return attrs;
 }
 
-function parseZodExpression(expr) {
+function parseZodExpression(expr: Expression | undefined): TypeToken[] {
   if (!expr) {
     return ["unknown"];
   }
@@ -448,7 +509,7 @@ function parseZodExpression(expr) {
 
   if (method === "tuple" && isZIdentifier(baseExpr)) {
     const [arg] = args;
-    const out = ["tuple"];
+    const out: TypeToken[] = ["tuple"];
     if (arg && Node.isArrayLiteralExpression(arg)) {
       for (const el of arg.getElements()) {
         out.push(...parseZodExpression(el));
@@ -470,7 +531,7 @@ function parseZodExpression(expr) {
 
   if (method === "literal" && isZIdentifier(baseExpr)) {
     const [arg] = args;
-    const out = ["enum"];
+    const out: TypeToken[] = ["enum"];
     if (arg) {
       if (Node.isStringLiteral(arg) || Node.isNoSubstitutionTemplateLiteral(arg)) {
         out.push("string");
@@ -523,12 +584,12 @@ function parseZodExpression(expr) {
   return ["unknown"];
 }
 
-function parseZodObjectType(arg) {
+function parseZodObjectType(arg: Expression | undefined): TypeToken[] {
   if (!arg || !Node.isObjectLiteralExpression(arg)) {
     return ["object"];
   }
 
-  const out = ["object"];
+  const out: TypeToken[] = ["object"];
   for (const prop of arg.getProperties()) {
     if (!Node.isPropertyAssignment(prop)) {
       continue;
@@ -538,21 +599,21 @@ function parseZodObjectType(arg) {
   return dedupe(out);
 }
 
-function isZIdentifier(node) {
+function isZIdentifier(node: Expression): boolean {
   return Node.isIdentifier(node) && node.getText() === "z";
 }
 
-function sanitizePropertyName(raw) {
+function sanitizePropertyName(raw: string): string {
   return raw.replace(/^['"`]|['"`]$/g, "");
 }
 
-function appendType(types, type) {
+function appendType(types: TypeToken[], type: TypeToken): TypeToken[] {
   return dedupe([...types, type]);
 }
 
-function dedupe(values) {
-  const seen = new Set();
-  const out = [];
+function dedupe(values: TypeToken[]): TypeToken[] {
+  const seen = new Set<TypeToken>();
+  const out: TypeToken[] = [];
   for (const value of values) {
     if (!value || seen.has(value)) {
       continue;
@@ -563,14 +624,14 @@ function dedupe(values) {
   return out;
 }
 
-function pushSchema(entities, entity, schema) {
+function pushSchema(entities: EntitySchemas, entity: string, schema: Schema): void {
   if (!entities[entity]) {
     entities[entity] = [];
   }
   entities[entity].push(schema);
 }
 
-function toPosix(filePath) {
+function toPosix(filePath: string): string {
   return filePath.split(path.sep).join("/");
 }
 
