@@ -31,7 +31,9 @@ var initCmd = &cobra.Command{
 		}
 
 		content := strings.Join([]string{
-			"glob = \"**/*.py\"",
+			"languages = [\"python\"]",
+			"python_glob = \"**/*.py\"",
+			"typescript_glob = \"**/*.{ts,tsx}\"",
 			"exclude_dirs = [",
 			"  \"node_modules\",",
 			"  \"dist\",",

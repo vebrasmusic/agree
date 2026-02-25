@@ -15,16 +15,32 @@ import (
 	"github.com/vebrasmusic/agree/internal/extraction"
 )
 
-type entityExtractor func(rootPath, globPattern string, excludeDirs []string) (*core.Dto, error)
+type dtoExtractor func(req extraction.ParseRequest, langs []extraction.Language) (*core.Dto, error)
 
 func buildCheckOutput(
 	rootPath string,
-	globPattern string,
+	languages []string,
+	pythonGlob string,
+	typeScriptGlob string,
 	excludeDirs []string,
 	verbose bool,
-	extract entityExtractor,
+	extract dtoExtractor,
 ) (string, error) {
-	dto, err := extract(rootPath, globPattern, excludeDirs)
+	parsedLangs, err := parseLanguages(languages)
+	if err != nil {
+		return "", err
+	}
+
+	req := extraction.ParseRequest{
+		RootPath:    rootPath,
+		ExcludeDirs: excludeDirs,
+		Globs: map[extraction.Language]string{
+			extraction.LanguagePython:     pythonGlob,
+			extraction.LanguageTypeScript: typeScriptGlob,
+		},
+	}
+
+	dto, err := extract(req, parsedLangs)
 	if err != nil {
 		return "", err
 	}
@@ -54,15 +70,47 @@ func buildCheckOutput(
 	return output.String(), nil
 }
 
+func parseLanguages(raw []string) ([]extraction.Language, error) {
+	if len(raw) == 0 {
+		return []extraction.Language{extraction.LanguagePython}, nil
+	}
+
+	langs := make([]extraction.Language, 0, len(raw))
+	seen := map[extraction.Language]struct{}{}
+	for _, item := range raw {
+		candidate := extraction.Language(strings.ToLower(strings.TrimSpace(item)))
+		if candidate == "" {
+			continue
+		}
+		switch candidate {
+		case extraction.LanguagePython, extraction.LanguageTypeScript:
+			if _, ok := seen[candidate]; ok {
+				continue
+			}
+			seen[candidate] = struct{}{}
+			langs = append(langs, candidate)
+		default:
+			return nil, fmt.Errorf("unsupported language %q", item)
+		}
+	}
+	if len(langs) == 0 {
+		return []extraction.Language{extraction.LanguagePython}, nil
+	}
+
+	return langs, nil
+}
+
 // checkCmd represents the check command
 var checkCmd = &cobra.Command{
 	Use:   "check",
 	Short: "",
 	Long:  ``,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		globPattern := viper.GetString("glob")
+		pythonGlob := viper.GetString("python_glob")
+		typeScriptGlob := viper.GetString("typescript_glob")
 		excludeDirs := viper.GetStringSlice("exclude_dirs")
 		alwaysVerbose := viper.GetBool("always_verbose")
+		languages := viper.GetStringSlice("languages")
 
 		verboseFlag, _ := cmd.Flags().GetBool("verbose")
 		if cmd.Flags().Changed("verbose") {
@@ -80,10 +128,12 @@ var checkCmd = &cobra.Command{
 
 		output, err := buildCheckOutput(
 			rootPath,
-			globPattern,
+			languages,
+			pythonGlob,
+			typeScriptGlob,
 			excludeDirs,
 			alwaysVerbose,
-			extraction.ExtractPythonEntities,
+			extraction.ExtractWithParsers,
 		)
 		if err != nil {
 			return err

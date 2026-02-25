@@ -1,0 +1,11 @@
+{
+  "name": "agree-typescript-parser",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "fast-glob": "^3.3.3",
+    "ts-morph": "^23.0.0",
+    "typescript": "^5.6.3"
+  }
+}

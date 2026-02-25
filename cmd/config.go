@@ -14,6 +14,9 @@ var (
 )
 
 func initConfig() {
+	configFileUsed = ""
+	configFileErr = nil
+
 	viper.SetConfigName("agree")
 	viper.SetConfigType("toml")
 	rootPath := strings.TrimSpace(viper.GetString("root"))
@@ -25,7 +28,9 @@ func initConfig() {
 	}
 	viper.AddConfigPath(rootPath)
 
-	viper.SetDefault("glob", "**/*.py")
+	viper.SetDefault("languages", []string{"python"})
+	viper.SetDefault("python_glob", "**/*.py")
+	viper.SetDefault("typescript_glob", "**/*.{ts,tsx}")
 	viper.SetDefault("exclude_dirs", []string{})
 	viper.SetDefault("always_verbose", false)
 
@@ -39,4 +44,8 @@ func initConfig() {
 	}
 
 	configFileUsed = viper.ConfigFileUsed()
+
+	if viper.InConfig("glob") && !viper.InConfig("python_glob") {
+		viper.Set("python_glob", viper.GetString("glob"))
+	}
 }

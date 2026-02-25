@@ -18,13 +18,19 @@ func TestCheckE2E_NonVerboseOutputContract(t *testing.T) {
 	})
 
 	tests := []struct {
-		name      string
-		buildRepo func(t testing.TB) string
-		expected  string
+		name       string
+		buildRepo  func(t testing.TB) string
+		languages  []string
+		pythonGlob string
+		tsGlob     string
+		expected   string
 	}{
 		{
-			name:      "all-correct",
-			buildRepo: testutil.MaterializePydanticRepo,
+			name:       "python-all-correct",
+			buildRepo:  testutil.MaterializePydanticRepo,
+			languages:  []string{"python"},
+			pythonGlob: "**/*.py",
+			tsGlob:     "**/*.{ts,tsx}",
 			expected: "\nAll schemas agree.\n\n" +
 				"=== SUMMARY ===\n" +
 				"Entity  | Schema         | Status\n" +
@@ -33,14 +39,55 @@ func TestCheckE2E_NonVerboseOutputContract(t *testing.T) {
 				"profile | ProfilePatch   | ✓\n",
 		},
 		{
-			name:      "some-incorrect",
-			buildRepo: testutil.MaterializePydanticRepoWithMismatch,
+			name:       "python-some-incorrect",
+			buildRepo:  testutil.MaterializePydanticRepoWithMismatch,
+			languages:  []string{"python"},
+			pythonGlob: "**/*.py",
+			tsGlob:     "**/*.{ts,tsx}",
 			expected: "\nMismatches found in schemas.\n\n" +
 				"=== SUMMARY ===\n" +
 				"Entity  | Schema         | Status\n" +
 				"--------|----------------|-----------\n" +
 				"payload | PayloadReplica | ✓\n" +
 				"profile | ProfilePatch   | ✗ 1\n",
+		},
+		{
+			name:       "typescript-all-correct",
+			buildRepo:  testutil.MaterializeTypeScriptRepo,
+			languages:  []string{"typescript"},
+			pythonGlob: "**/*.py",
+			tsGlob:     "**/*.{ts,tsx}",
+			expected: "\nAll schemas agree.\n\n" +
+				"=== SUMMARY ===\n" +
+				"Entity  | Schema         | Status\n" +
+				"--------|----------------|-----------\n" +
+				"payload | PayloadReplica | ✓\n" +
+				"profile | ProfilePatch   | ✓\n",
+		},
+		{
+			name:       "typescript-some-incorrect",
+			buildRepo:  testutil.MaterializeTypeScriptRepoWithMismatch,
+			languages:  []string{"typescript"},
+			pythonGlob: "**/*.py",
+			tsGlob:     "**/*.{ts,tsx}",
+			expected: "\nMismatches found in schemas.\n\n" +
+				"=== SUMMARY ===\n" +
+				"Entity  | Schema         | Status\n" +
+				"--------|----------------|-----------\n" +
+				"payload | PayloadReplica | ✓\n" +
+				"profile | ProfilePatch   | ✗ 1\n",
+		},
+		{
+			name:       "mixed-language-all-correct",
+			buildRepo:  testutil.MaterializeMixedLanguageRepo,
+			languages:  []string{"python", "typescript"},
+			pythonGlob: "**/*.py",
+			tsGlob:     "**/*.{ts,tsx}",
+			expected: "\nAll schemas agree.\n\n" +
+				"=== SUMMARY ===\n" +
+				"Entity | Schema       | Status\n" +
+				"-------|--------------|-----------\n" +
+				"event  | EventReplica | ✓\n",
 		},
 	}
 
@@ -50,10 +97,12 @@ func TestCheckE2E_NonVerboseOutputContract(t *testing.T) {
 
 			output, err := buildCheckOutput(
 				repoRoot,
-				"**/*.py",
+				tt.languages,
+				tt.pythonGlob,
+				tt.tsGlob,
 				nil,
 				false, // non-verbose mode
-				extraction.ExtractPythonEntities,
+				extraction.ExtractWithParsers,
 			)
 			if err != nil {
 				t.Fatalf("build check output: %v", err)

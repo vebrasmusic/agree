@@ -1,37 +1,87 @@
 # agree
 
-## The idea
-- I was working on our repo for my job and we had tons of drifting schemas across FE (Next.js ie Typescript) / BE (Python). In retrospect, we should've started out generating types from OpenAPI specs to have them match.
-- Overhauls like codegen etc are not always possible. In that case, we still have all these disparate types that need to be kept in sync. If I change an int > string in the BE, I better hope it gets changed in random pages on FE.
-- agree lets you tag types with a comment string like `// [agree:{entity}:{agree_type}]`. So if you have a type `Event{}` and some child type `EventUpdate{}`, you can tag them both with `[agree:event:source]` or `[agree:event:some]` respectively. The `some` tag tells the CLI that not all attributes will be present, but any that are present from `source` should be in sync. Or you can use `strict` so all types must match.
-- The CLI is aimed at CI/CD workflows — it checks all tagged schemas and fails the workflow if types are out of sync. Doesn't transform code at all, so it's very lightweight. More of a flagging system in case people don't realize types have drifted.
-- Designed to work with piping, so output can be piped into a GH action or AI agent CLI to automatically fix detected drift.
+`agree` detects schema drift across tagged source-of-truth schemas and their replicas.
 
-## Current state
+It is designed for CI usage: parse tagged schemas from one or more languages into a shared DTO, then run a single Go comparison pipeline for missing/extra/incorrect field types.
 
-A working example using the pydantic schemas in `parsers/python/example/`. Try it with:
+## Current support
+- Python (Pydantic classes)
+- TypeScript
+- Zod (`z.object(...)` declarations)
 
+## Requirements
+- Go
+- Docker CLI with daemon running (parsers run in containers)
+
+## Quickstart
 ```bash
-go run . check -v
+# create default config in repo root
+agree init
+
+# run checks
+agree check
+
+# verbose mismatch details
+agree check -v
 ```
 
-**Requirements:**
-- Go installed
-- Docker CLI installed with Docker daemon running (used to run the Python parser)
+## Config (`agree.toml`)
+```toml
+languages = ["python"]
+python_glob = "**/*.py"
+typescript_glob = "**/*.{ts,tsx}"
+exclude_dirs = ["node_modules", "dist", "build", ".git", ".venv", "venv", "__pycache__"]
+always_verbose = false
+```
 
-**Limitations / known gaps:**
-- Only works with Pydantic schemas for now
-- Missing some type parsing (dicts, `Any`, etc.)
-- Paths are currently hardcoded to the example — will make it a proper CLI that can point at any directory soon
+You can also override via flags:
+- `--languages` (`python`, `typescript`)
+- `--python-glob`
+- `--typescript-glob`
+- `--exclude-dirs`
+- `--always-verbose`
+- `--root`
+
+## Tag format
+Both Python and TypeScript use this tag shape:
+
+`[agree:{entity}:{agree_type}]`
+
+`agree_type` values:
+- `source`
+- `some`
+- `all`
+
+## Syntax rules by language
+### Python
+- Tagged Pydantic class declarations.
+- Comment style:
+`# [agree:entity:source]`
+
+### TypeScript / Zod (V1)
+Supported declaration targets:
+- `interface X { ... }`
+- `type X = { ... }` (object-literal aliases only)
+- `const X = z.object({...})`
+
+Supported TS comment forms (directly above declaration):
+- `// [agree:entity:type]`
+- `/* [agree:entity:type] */`
+
+Supported Zod wrappers in V1:
+- `.nullable()`
+- `.nullish()`
+- `.optional()`
+- `.array()`
 
 ## Architecture
+- Go CLI orchestrates parser containers.
+- Parsers are language-specific black boxes that emit the same JSON DTO contract.
+- Go does consolidation, comparison, and diff output.
 
-Go CLI (cobra) orchestrates language-specific parsers → each parser gathers tagged schemas and their fields into a universal data structure → Go CLI does final matching and diff'ing. This means any language can be supported by just writing a parser for it.
+Parser contract details: [parsers/CONTRACT.md](parsers/CONTRACT.md)
 
-Currently uses Docker to run the Python parser, which works fine but adds a little startup time.
-
-## Next steps
-
-- Make the CLI accept arbitrary file paths rather than the hardcoded example
-- Add parsers for SQLAlchemy models, Zod schemas, TypeScript types, etc.
-- Possibly move all parsing to the Go side using tree-sitter to eliminate the Docker dependency — or leave it as-is since Docker works fine and keeps the parsers isolated
+## Known V1 limitations
+- SQLAlchemy not implemented yet.
+- TS advanced constructs are intentionally out of scope in V1 (mapped/utility-heavy/intersection-heavy typing beyond baseline handling).
+- Zod composition methods like `.extend()`, `.pick()`, `.omit()`, `.merge()`, `.partial()` are not part of V1 extraction.

@@ -27,7 +27,14 @@ var rootCmd = &cobra.Command{
 			return nil
 		}
 
-		flagNames := []string{"root", "glob", "exclude-dirs", "always-verbose"}
+		flagNames := []string{
+			"root",
+			"languages",
+			"python-glob",
+			"typescript-glob",
+			"exclude-dirs",
+			"always-verbose",
+		}
 		for _, name := range flagNames {
 			if cmd.Flags().Changed(name) {
 				return nil
@@ -51,12 +58,16 @@ func init() {
 	cobra.OnInitialize(initConfig)
 
 	rootCmd.PersistentFlags().String("root", ".", "Root directory for repo under test")
-	rootCmd.PersistentFlags().String("glob", "**/*.py", "Glob pattern for files to check")
-	rootCmd.PersistentFlags().StringSlice("exclude-dirs", nil, "Directories to exclude (no-op for now)")
+	rootCmd.PersistentFlags().StringSlice("languages", []string{"python"}, "Languages to parse (python, typescript)")
+	rootCmd.PersistentFlags().String("python-glob", "**/*.py", "Glob pattern for Python files")
+	rootCmd.PersistentFlags().String("typescript-glob", "**/*.{ts,tsx}", "Glob pattern for TypeScript files")
+	rootCmd.PersistentFlags().StringSlice("exclude-dirs", nil, "Directories to exclude")
 	rootCmd.PersistentFlags().Bool("always-verbose", false, "Default to verbose output unless overridden by -v")
 
 	_ = viper.BindPFlag("root", rootCmd.PersistentFlags().Lookup("root"))
-	_ = viper.BindPFlag("glob", rootCmd.PersistentFlags().Lookup("glob"))
+	_ = viper.BindPFlag("languages", rootCmd.PersistentFlags().Lookup("languages"))
+	_ = viper.BindPFlag("python_glob", rootCmd.PersistentFlags().Lookup("python-glob"))
+	_ = viper.BindPFlag("typescript_glob", rootCmd.PersistentFlags().Lookup("typescript-glob"))
 	_ = viper.BindPFlag("exclude_dirs", rootCmd.PersistentFlags().Lookup("exclude-dirs"))
 	_ = viper.BindPFlag("always_verbose", rootCmd.PersistentFlags().Lookup("always-verbose"))
 }
