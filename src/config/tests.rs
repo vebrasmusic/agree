@@ -409,3 +409,24 @@ fn exact_names_off_by_default() {
         "line 2: check.exact_names: expected a boolean, got an integer"
     );
 }
+
+/// A type wrapped over several lines must still be written as a one-line key,
+/// since TOML doesn't allow multi-line keys.
+#[test]
+fn add_overrides_writes_multiline_names_on_one_line() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join(FILE);
+    fs::write(&path, TEMPLATE).unwrap();
+    let names = [
+        "Record<\n  string,\n  number\n>".to_string(),
+        "Pick<\r\n\t\"a\\b\",\r\n>".to_string(),
+    ];
+    add_overrides(&path, &names).unwrap();
+    let src = fs::read_to_string(&path).unwrap();
+    assert_eq!(src.lines().count(), TEMPLATE.lines().count() + names.len());
+    // Each key reads back as the type exactly as written, so it still matches.
+    let config = decode(&src).unwrap();
+    for name in &names {
+        assert!(config.overrides.contains_key(name), "{name:?} in:\n{src}");
+    }
+}

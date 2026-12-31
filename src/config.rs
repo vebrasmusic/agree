@@ -207,7 +207,8 @@ pub fn add_overrides(path: &Path, names: &[String]) -> anyhow::Result<()> {
 }
 
 /// name as a TOML key: bare if it can be, quoted otherwise. A dot must be
-/// quoted, or "Foo.Bar" would mean a table Foo with a key Bar.
+/// quoted, or "Foo.Bar" would mean a table Foo with a key Bar. The key is
+/// always on one line, even for a type written over several.
 fn toml_key(name: &str) -> String {
     let bare = !name.is_empty()
         && name
@@ -215,9 +216,32 @@ fn toml_key(name: &str) -> String {
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
     if bare {
         name.to_string()
+    } else if name.chars().any(char::is_control) {
+        // toml would write a multi-line string, which can't be a key.
+        escaped_string(name)
     } else {
         toml::Value::String(name.to_string()).to_string()
     }
+}
+
+/// text as a one-line TOML basic string.
+fn escaped_string(text: &str) -> String {
+    let mut quoted = String::from("\"");
+    for character in text.chars() {
+        match character {
+            '"' => quoted.push_str("\\\""),
+            '\\' => quoted.push_str("\\\\"),
+            '\n' => quoted.push_str("\\n"),
+            '\r' => quoted.push_str("\\r"),
+            '\t' => quoted.push_str("\\t"),
+            control if control.is_control() => {
+                quoted.push_str(&format!("\\u{:04X}", u32::from(control)));
+            }
+            other => quoted.push(other),
+        }
+    }
+    quoted.push('"');
+    quoted
 }
 
 /// Decodes the [parse] table into parse.
