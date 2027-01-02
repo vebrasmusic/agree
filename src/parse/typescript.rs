@@ -1,13 +1,14 @@
 //! Parse a TypeScript file once, then dispatch its marked declarations.
 mod native;
+mod zod;
 
-use super::{Grammar, Language, Parsed, Reader, select};
+use super::{Grammar, Imports, Language, Parsed, Reader, select};
 use crate::block::Block;
 use crate::schema::Type;
 use tree_sitter::{Node, Parser};
 
 pub const LANGUAGE: Language = Language {
-    grammars: &[native::GRAMMAR],
+    grammars: &[native::GRAMMAR, zod::GRAMMAR],
     name: "TypeScript",
     extensions: &["ts", "tsx"],
     primitives: &[
@@ -34,7 +35,8 @@ fn parse(file: &str, src: &str, blocks: &[&Block]) -> Parsed {
         .expect("parsing without a timeout always returns a tree");
 
     let mut declarations = Vec::new();
-    find_declarations(tree.root_node(), src, &mut declarations);
+    let imports = imports(tree.root_node(), src);
+    find_declarations(tree.root_node(), src, &imports, &mut declarations);
 
     let mut reader = Reader {
         file,
@@ -68,7 +70,7 @@ fn parse(file: &str, src: &str, blocks: &[&Block]) -> Parsed {
                         block.id
                     ),
                     None => format!(
-                        "block {:?} has no interface or type alias to check",
+                        "block {:?} has no supported model declaration to check",
                         block.id
                     ),
                 },
@@ -110,12 +112,13 @@ fn parse(file: &str, src: &str, blocks: &[&Block]) -> Parsed {
 fn find_declarations<'t>(
     node: Node<'t>,
     src: &str,
+    imports: &Imports,
     out: &mut Vec<(Node<'t>, Vec<&'static Grammar>)>,
 ) {
     let candidates: Vec<_> = LANGUAGE
         .grammars
         .iter()
-        .filter(|g| (g.recognizes)(node, src))
+        .filter(|g| (g.recognizes)(node, src, imports))
         .collect();
     if !candidates.is_empty() {
         out.push((node, candidates));
@@ -123,7 +126,7 @@ fn find_declarations<'t>(
     }
     let mut cursor = node.walk();
     for child in node.named_children(&mut cursor) {
-        find_declarations(child, src, out);
+        find_declarations(child, src, imports, out);
     }
 }
 
@@ -139,3 +142,58 @@ fn end_line(node: Node) -> usize {
 
 #[cfg(test)]
 mod tests;
+
+/// Index value imports once. A binding identifies the module and original
+/// export, even when the local name is aliased.
+fn imports<'a>(root: Node, src: &'a str) -> Imports<'a> {
+    let text = |node: Node| &src[node.byte_range()];
+    let mut bindings = Imports::new();
+    let mut cursor = root.walk();
+    for stmt in root
+        .named_children(&mut cursor)
+        .filter(|n| n.kind() == "import_statement")
+    {
+        if stmt.child(1).is_some_and(|n| n.kind() == "type") {
+            continue;
+        }
+        let Some(module) = stmt.child_by_field_name("source") else {
+            continue;
+        };
+        let module = text(module).trim_matches(['\'', '"']);
+        let mut c = stmt.walk();
+        let Some(clause) = stmt
+            .named_children(&mut c)
+            .find(|n| n.kind() == "import_clause")
+        else {
+            continue;
+        };
+
+        let mut c = clause.walk();
+        for item in clause.named_children(&mut c) {
+            match item.kind() {
+                "identifier" => {
+                    bindings.insert(text(item), (module, "default"));
+                }
+                "namespace_import" => {
+                    if let Some(id) = item.named_child(0) {
+                        bindings.insert(text(id), (module, "*"));
+                    }
+                }
+                "named_imports" => {
+                    let mut c = item.walk();
+                    for spec in item.named_children(&mut c) {
+                        if spec.child(0).is_some_and(|n| n.kind() == "type") {
+                            continue;
+                        }
+                        if let Some(name) = spec.child_by_field_name("name") {
+                            let local = spec.child_by_field_name("alias").unwrap_or(name);
+                            bindings.insert(text(local), (module, text(name)));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    bindings
+}

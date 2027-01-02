@@ -25,10 +25,13 @@ pub struct Language {
     pub parse: fn(file: &str, src: &str, blocks: &[&Block]) -> Parsed,
 }
 
+/// Local value binding to its module specifier and original export.
+pub type Imports<'a> = HashMap<&'a str, (&'a str, &'a str)>;
+
 /// Recognize declarations cheaply before invoking a single model reader.
 pub struct Grammar {
     pub name: &'static str,
-    pub recognizes: fn(Node, &str) -> bool,
+    pub recognizes: fn(Node, &str, &Imports) -> bool,
     pub read: fn(&mut Reader, &Block, Node) -> Option<Shape>,
 }
 

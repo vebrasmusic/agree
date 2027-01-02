@@ -310,7 +310,7 @@ fn block_problems() {
     let cases = [
         (
             "// agree: id=a\nconst x = 1;\n// agree: end\n",
-            r#"1: block "a" has no interface or type alias to check"#,
+            r#"1: block "a" has no supported model declaration to check"#,
         ),
         (
             "// agree: id=a\ninterface A { x: string }\ninterface B { y: string }\n// agree: end\n",
@@ -344,7 +344,7 @@ interface After { x: string }
     );
     assert_eq!(
         problems,
-        [r#"2: block "a" has no interface or type alias to check"#]
+        [r#"2: block "a" has no supported model declaration to check"#]
     );
 }
 
@@ -424,6 +424,72 @@ interface After { x: string }
     let problems: Vec<_> = parsed.problems.iter().map(|p| p.to_string()).collect();
     assert_eq!(
         problems,
-        [r#"a.ts:6: block "empty" has no interface or type alias to check"#]
+        [r#"a.ts:6: block "empty" has no supported model declaration to check"#]
     );
+}
+
+#[test]
+fn zod_exact_shape() {
+    let parsed = parse_ts(
+        "a.ts",
+        r#"import z from "zod";
+// agree: id=order
+export const Order = z.object({
+  "order-id": z.uuid(),
+  placedAt: z.iso.datetime().nullable(),
+  items: Item.array().optional(),
+  shipping: z.optional(z.object({ zip: z.string().min(1) })),
+});
+// agree: end"#,
+    );
+    assert!(
+        parsed.problems.is_empty() && parsed.warnings.is_empty(),
+        "{parsed:?}"
+    );
+    assert_eq!(
+        parsed.shapes,
+        [Shape {
+            id: "order".into(),
+            file: "a.ts".into(),
+            name: "Order".into(),
+            line: 3,
+            kind: Kind::Object(vec![
+                Field::new("order-id", r("string"), 4),
+                Field {
+                    nullable: true,
+                    ..Field::new("placedAt", r("string"), 5)
+                },
+                Field {
+                    optional: true,
+                    ..Field::new("items", list(r("Item")), 6)
+                },
+                Field {
+                    optional: true,
+                    ..Field::new(
+                        "shipping",
+                        Type::Inline(Kind::Object(vec![Field::new("zip", r("string"), 7)])),
+                        7
+                    )
+                },
+            ])
+        }]
+    );
+}
+
+#[test]
+fn zod_rejects_lookalikes_and_incomplete_models() {
+    for src in [
+        "import type {z} from 'zod';\n// agree: id=a\nconst A=z.object({});\n// agree: end",
+        "import {type z} from 'zod';\n// agree: id=a\nconst A=z.object({});\n// agree: end",
+        "import {z} from 'zod';\nfunction f(z: any) {\n// agree: id=a\nconst A=z.object({});\n// agree: end\n}",
+        "import {z} from 'zod';\n// agree: id=a\nconst A=z.object({}).extend({id:z.int()});\n// agree: end",
+        "import {z} from 'zod';\n// agree: id=a\nconst A=z.object({id: });\n// agree: end",
+        "import {z} from 'zod';\n// agree: id=a grammar=native\nconst A=z.object({});\n// agree: end",
+    ] {
+        let p = parse_ts("a.ts", src);
+        assert!(
+            p.shapes.is_empty() && !p.problems.is_empty(),
+            "{src}: {p:?}"
+        );
+    }
 }
