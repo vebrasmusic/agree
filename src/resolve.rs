@@ -4,7 +4,7 @@
 //! written. Each name is looked up in order:
 //!
 //! 1. the field's own ref=, from a comment such as `// agree: ref=address.ui`;
-//! 2. the grammar's primitives, such as "string";
+//! 2. the language's primitives, such as "string";
 //! 3. [overrides] in agree.toml;
 //! 4. the models declared in agree blocks of the same language, preferring
 //!    one in the same file if several share the name.
@@ -19,7 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::block::Problem;
 use crate::config::{self, Override};
 use crate::index::Index;
-use crate::parse::{Grammar, grammar_for};
+use crate::parse::{Language, language_for};
 use crate::schema::{Field, Kind, Type};
 
 /// What couldn't be resolved.
@@ -56,7 +56,7 @@ pub fn resolve(index: &mut Index, overrides: &BTreeMap<String, Override>) -> Res
     for i in 0..index.shapes.len() {
         let shape = &index.shapes[i];
         let site = Site {
-            grammar: grammar(&shape.file),
+            language: language(&shape.file),
             id: shape.id.clone(),
             file: shape.file.clone(),
         };
@@ -80,14 +80,14 @@ fn names_a_model(ty: &Type) -> bool {
     }
 }
 
-/// The grammar of a file that was parsed, which must have one.
-fn grammar(file: &str) -> &'static Grammar {
-    grammar_for(file).expect("shapes only come from files with a grammar")
+/// The language of a file that was parsed, which must have one.
+fn language(file: &str) -> &'static Language {
+    language_for(file).expect("shapes only come from files with a language")
 }
 
 /// Where the types being resolved were written.
 struct Site {
-    grammar: &'static Grammar,
+    language: &'static Language,
     /// The id of the block being resolved.
     id: String,
     file: String,
@@ -174,7 +174,7 @@ impl Resolver<'_> {
 
     /// What a type name means, from the primitives, [overrides] or blocks.
     fn name(&mut self, index: &Index, site: &Site, name: &str, path: &str, line: usize) -> Type {
-        if let Some((_, ty)) = site.grammar.primitives.iter().find(|(p, _)| *p == name) {
+        if let Some((_, ty)) = site.language.primitives.iter().find(|(p, _)| *p == name) {
             return ty.clone();
         }
         if let Some(o) = self.overrides.get(name) {
@@ -185,7 +185,7 @@ impl Resolver<'_> {
         // Models with this name, in the same language.
         let matches: Vec<_> = index
             .named(name)
-            .filter(|s| grammar(&s.file).name == site.grammar.name)
+            .filter(|s| language(&s.file).name == site.language.name)
             .collect();
         let same_file: Vec<_> = matches
             .iter()

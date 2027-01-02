@@ -1,18 +1,10 @@
-//! Turns the models inside agree blocks into [`Shape`]s.
-//!
-//! Each language agree can read is a [`Grammar`]: a plain table of its name,
-//! file extensions, primitive types and parse function, kept in its own
-//! module. To add a language, write its module and add its grammar to
-//! [`GRAMMARS`].
-//!
-//! A parse function only reads structure: fields, optional and nullable
-//! markers, lists and inline objects. Every named type comes out as
-//! [`Type::Ref`] with the name as written, such as "string" or "Address";
-//! [`crate::resolve`] then decides what each name means, using the
-//! grammar's `primitives` among other things.
+//! File extensions select a language. Each marked declaration then selects
+//! a model grammar within that language, sharing the file's syntax tree.
+//! Readers preserve named types as Type::Ref for the resolver.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use tree_sitter::Node;
 
 use crate::block::{self, Block, Problem};
 use crate::schema::{Field, Kind, Shape, Type};
@@ -20,10 +12,11 @@ use crate::schema::{Field, Kind, Shape, Type};
 pub mod typescript;
 
 /// Everything agree needs to know to read one language.
-pub struct Grammar {
+pub struct Language {
     /// The language's name, for output.
     pub name: &'static str,
-    /// Extensions of the files written in it, without the dot.
+    /// Model readers available within this language.
+    pub grammars: &'static [Grammar],
     pub extensions: &'static [&'static str],
     /// Type names that mean one of agree's built-in types.
     pub primitives: &'static [(&'static str, Type)],
@@ -32,19 +25,78 @@ pub struct Grammar {
     pub parse: fn(file: &str, src: &str, blocks: &[&Block]) -> Parsed,
 }
 
-/// Every language agree can read.
-pub const GRAMMARS: &[Grammar] = &[typescript::GRAMMAR];
+/// Recognize declarations cheaply before invoking a single model reader.
+pub struct Grammar {
+    pub name: &'static str,
+    pub recognizes: fn(Node, &str) -> bool,
+    pub read: fn(&mut Reader, &Block, Node) -> Option<Shape>,
+}
 
-/// The grammar for file, by its extension, or None if agree can't read that
+/// A specific reader takes precedence over native syntax. Multiple specific
+/// matches require an explicit choice, independent of registration order.
+fn select<'a>(
+    matches: impl Iterator<Item = &'a Grammar>,
+    hint: Option<&str>,
+) -> Result<&'a Grammar, String> {
+    let mut native = None;
+    let mut specific = None;
+    for grammar in matches {
+        if let Some(name) = hint {
+            if grammar.name == name {
+                return Ok(grammar);
+            }
+        } else if grammar.name == "native" {
+            native = Some(grammar);
+        } else if specific.replace(grammar).is_some() {
+            return Err("ambiguous declaration; specify grammar= on the opening marker".into());
+        }
+    }
+    if let Some(name) = hint {
+        return Err(format!("grammar={name} cannot read this declaration"));
+    }
+    specific
+        .or(native)
+        .ok_or_else(|| "unsupported declaration".into())
+}
+
+/// Validate hints even for commands that only read block markers.
+pub fn validate_hint(block: &Block) -> Option<Problem> {
+    let hint = block.grammar.as_deref()?;
+    let msg = match language_for(&block.file) {
+        Some(lang) if lang.grammars.iter().any(|g| g.name == hint) => return None,
+        Some(lang) => format!(
+            "unknown grammar {hint:?} for {}; expected {}",
+            lang.name,
+            lang.grammars
+                .iter()
+                .map(|g| g.name)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        None => format!("grammar={hint} cannot be used with an unsupported file type"),
+    };
+    Some(Problem {
+        file: block.file.clone(),
+        line: block.start,
+        msg,
+    })
+}
+
+/// Every language agree can read.
+pub const LANGUAGES: &[Language] = &[typescript::LANGUAGE];
+
+/// The language for file, by its extension, or None if agree can't read that
 /// kind of file yet.
-pub fn grammar_for(file: &str) -> Option<&'static Grammar> {
+pub fn language_for(file: &str) -> Option<&'static Language> {
     let extension = Path::new(file).extension()?.to_str()?;
-    GRAMMARS.iter().find(|g| g.extensions.contains(&extension))
+    LANGUAGES.iter().find(|g| g.extensions.contains(&extension))
 }
 
 /// What a parse function found in one file.
 #[derive(Debug, Default)]
 pub struct Parsed {
+    /// Selected grammar by block ID, for verbose output.
+    pub grammars: HashMap<String, &'static str>,
     /// One per block whose model could be read.
     pub shapes: Vec<Shape>,
     /// Things that stop a block being checked, such as a block with no
@@ -52,6 +104,42 @@ pub struct Parsed {
     pub problems: Vec<Problem>,
     /// Parts of a model agree skipped, such as a method in an interface.
     pub warnings: Vec<Problem>,
+}
+
+/// Turns syntax nodes from one file into shapes, collecting what it can't
+/// read along the way.
+pub struct Reader<'a> {
+    file: &'a str,
+    src: &'a str,
+    parsed: Parsed,
+}
+
+impl Reader<'_> {
+    fn text(&self, node: Node) -> &str {
+        &self.src[node.byte_range()]
+    }
+
+    fn name(&self, declaration: Node) -> &str {
+        declaration
+            .child_by_field_name("name")
+            .map_or("?", |n| self.text(n))
+    }
+
+    fn problem(&mut self, line: usize, msg: String) {
+        self.parsed.problems.push(Problem {
+            file: self.file.to_string(),
+            line,
+            msg,
+        });
+    }
+
+    fn warning(&mut self, line: usize, msg: String) {
+        self.parsed.warnings.push(Problem {
+            file: self.file.to_string(),
+            line,
+            msg,
+        });
+    }
 }
 
 /// Reads the `agree:` comment at the end of a field's line, such as

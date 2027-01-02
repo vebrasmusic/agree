@@ -1,7 +1,7 @@
 //! `agree run`: find agree blocks, lint them, read their models and check
 //! each against the block it names for drift.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
@@ -13,7 +13,7 @@ use crate::block::{self, Block, Problem};
 use crate::check::check;
 use crate::config::{self, Config, Parse};
 use crate::index::Index;
-use crate::parse::{Parsed, grammar_for, read_field_notes};
+use crate::parse::{Parsed, language_for, read_field_notes};
 use crate::resolve::resolve;
 use crate::schema::{Field, Kind, Shape, Type};
 
@@ -42,7 +42,7 @@ pub fn run(out: &mut impl Write, verbose: bool) -> anyhow::Result<()> {
         for (file, note) in &models.files {
             writeln!(out, "{file}: {note}")?;
             for shape in index.in_file(file) {
-                write_shape(out, shape)?;
+                write_shape(out, shape, models.grammars[&shape.id])?;
             }
         }
     }
@@ -91,6 +91,8 @@ pub struct Models {
     /// The blocks, and one shape per block whose model could be read, with
     /// every type resolved.
     pub index: Index,
+    /// Selected reader for each successfully parsed block.
+    pub grammars: HashMap<String, &'static str>,
     pub problems: Vec<Problem>,
     pub warnings: Vec<Problem>,
     /// Types found neither in a block nor in [overrides].
@@ -115,18 +117,19 @@ pub fn read_models(config: &Config, blocks: Vec<Block>) -> anyhow::Result<Models
         }
         for (file, blocks) in &by_file {
             let blocks_found = count(blocks.len(), "block");
-            match grammar_for(file) {
-                Some(grammar) => {
+            match language_for(file) {
+                Some(language) => {
                     let src = read_source(file)?;
-                    let mut found = (grammar.parse)(file, &src, blocks);
+                    let mut found = (language.parse)(file, &src, blocks);
                     let note_problems = read_field_notes(file, &src, &mut found.shapes);
                     found.problems.extend(note_problems);
+                    parsed.grammars.extend(found.grammars);
                     parsed.shapes.extend(found.shapes);
                     parsed.problems.extend(found.problems);
                     parsed.warnings.extend(found.warnings);
                     files.push((
                         file.to_string(),
-                        format!("{blocks_found} ({})", grammar.name),
+                        format!("{blocks_found} ({})", language.name),
                     ));
                 }
                 None => {
@@ -147,6 +150,7 @@ pub fn read_models(config: &Config, blocks: Vec<Block>) -> anyhow::Result<Models
     let mut warnings = parsed.warnings;
     warnings.extend(resolved.warnings);
     Ok(Models {
+        grammars: parsed.grammars,
         index,
         problems,
         warnings,
@@ -165,14 +169,18 @@ fn read_source(file: &str) -> anyhow::Result<String> {
 /// Prints a shape as an indented tree of its fields:
 ///
 /// ```text
-///   user.ui: User (line 4)
+///   user.ui: User (line 4, grammar=native)
 ///   ├── name: string
 ///   ├── spouse: → User (nullable)
 ///   └── address: object
 ///       └── city: string
 /// ```
-fn write_shape(out: &mut impl Write, shape: &Shape) -> io::Result<()> {
-    writeln!(out, "  {}: {} (line {})", shape.id, shape.name, shape.line)?;
+fn write_shape(out: &mut impl Write, shape: &Shape, grammar: &str) -> io::Result<()> {
+    writeln!(
+        out,
+        "  {}: {} (line {}, grammar={grammar})",
+        shape.id, shape.name, shape.line
+    )?;
     let Kind::Object(fields) = &shape.kind;
     write_fields(out, fields, "  ")
 }
@@ -240,6 +248,12 @@ pub fn load_project(out: &mut impl Write) -> anyhow::Result<Project> {
     let scanned = scan(Path::new("."), &config.parse)?;
     let mut problems = scanned.problems;
     problems.extend(block::lint(&scanned.blocks));
+    problems.extend(
+        scanned
+            .blocks
+            .iter()
+            .filter_map(crate::parse::validate_hint),
+    );
     let warnings = Vec::new(); // nothing warns yet; drift checks will
     report(out, config.check.strict, problems, warnings)?;
     Ok(Project {

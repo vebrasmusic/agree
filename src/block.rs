@@ -10,7 +10,9 @@
 //!
 //! Any comment starting with "agree:" is a marker. The opening one takes
 //! key=value arguments in any order. `id` is required; `against` and `mode`
-//! must appear together and mark the block as checked against another block. Any common comment prefix works: `#`, `//`, `--`,
+//! must appear together and mark the block as checked against another block.
+//! Optional `grammar=native` selects the native reader for just this block.
+//! Any common comment prefix works: `#`, `//`, `--`,
 //! `/* */` and `<!-- -->`.
 
 use std::collections::HashMap;
@@ -57,6 +59,8 @@ pub struct Block {
     /// Line of the "agree: end" marker, 1-based.
     pub end: usize,
     pub id: String,
+    /// Optional model reader requested by grammar= on this block.
+    pub grammar: Option<String>,
     /// Id of the block this one is checked against; None for a root.
     pub against: Option<String>,
     /// How this block is checked against `against`; None for a root.
@@ -236,6 +240,7 @@ fn parse_start(file: &str, n: usize, args: &[&str]) -> (Block, Vec<Problem>) {
         }
         match key {
             "id" => b.id = value.into(),
+            "grammar" => b.grammar = Some(value.into()),
             "against" => b.against = Some(value.into()),
             "mode" => mode = value,
             "ignore" => {
@@ -254,7 +259,7 @@ fn parse_start(file: &str, n: usize, args: &[&str]) -> (Block, Vec<Problem>) {
                 }
             }
             _ => report(format!(
-                "unknown key {key:?}; expected id, against, mode or ignore"
+                "unknown key {key:?}; expected id, against, mode, grammar or ignore"
             )),
         }
     }

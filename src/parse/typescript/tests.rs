@@ -1,5 +1,6 @@
 use super::*;
-use crate::block;
+use crate::block::{self, Problem};
+use crate::schema::{Field, Kind, Shape};
 
 /// Finds the blocks in src, as agree run would, and parses them.
 fn parse_ts(file: &str, src: &str) -> Parsed {
