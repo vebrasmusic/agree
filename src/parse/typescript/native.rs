@@ -6,7 +6,7 @@ use tree_sitter::Node;
 
 pub(super) const GRAMMAR: Grammar = Grammar {
     name: "native",
-    recognizes: |node, _| {
+    recognizes: |node, _, _| {
         matches!(
             node.kind(),
             "interface_declaration" | "type_alias_declaration"

@@ -942,3 +942,102 @@ fn invalid_grammar_hints_never_fall_back() {
         );
     }
 }
+
+#[test]
+fn zod_checks_mixed_models_and_catches_a_real_mutation() {
+    let src = r#"import { z as schema } from "zod";
+// agree: id=user.api
+export const User = schema.strictObject({
+  id: schema.int().positive(),
+  email: schema.email(),
+  profile: schema.object({ tags: schema.array(schema.string()) }).nullish(),
+});
+// agree: end
+// agree: id=user.ui against=user.api mode=total
+interface View { id: number; email: string; profile?: { tags: string[] } | null }
+// agree: end
+"#;
+    let dir = project(&[("user.ts", src)]);
+    let (out, code) = agree_in(dir.path(), &["run", "-v"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.contains("user.api: User (line 3, grammar=zod)"),
+        "{out}"
+    );
+    assert!(
+        out.contains("user.ui: View (line 10, grammar=native)"),
+        "{out}"
+    );
+    assert!(out.ends_with("Checked 1 pair.\n"), "{out}");
+    write_files(
+        dir.path(),
+        &[(
+            "user.ts",
+            &src.replace("schema.string()", "schema.boolean()"),
+        )],
+    );
+    let (out, code) = agree_in(dir.path(), &["run"]);
+    assert_ne!(code, 0, "{out}");
+    assert!(
+        out.contains("profile.tags: string here, but boolean"),
+        "{out}"
+    );
+}
+
+#[test]
+fn zod_explicit_hint_requires_a_real_import() {
+    for source in ["zod/v4", "./local", "zod/v3"] {
+        let src = format!(
+            "import * as z from '{source}';\n// agree: id=a grammar=zod\nconst A = z.looseObject({{ok: z.boolean()}});\n// agree: end\n"
+        );
+        let dir = project(&[("a.tsx", &src)]);
+        let (out, code) = agree_in(dir.path(), &["run", "-v"]);
+        if source == "zod/v4" {
+            assert_eq!(code, 0, "{out}");
+            assert!(out.contains("ok: boolean"), "{out}");
+        } else {
+            assert_ne!(code, 0, "{out}");
+            assert!(out.contains("grammar=zod cannot read"), "{out}");
+        }
+    }
+}
+
+#[test]
+fn zod_never_silently_drops_unsupported_members() {
+    for expr in [
+        "...other",
+        "value: z.string().transform(f)",
+        "value: z.number().nullable().array()",
+        "value: z.coerce.number()",
+        "[key]: z.string()",
+    ] {
+        let src = format!(
+            "import {{ z }} from 'zod';\n// agree: id=a\nconst A = z.object({{ {expr} }});\n// agree: end\n"
+        );
+        let dir = project(&[("a.ts", &src)]);
+        let (out, code) = agree_in(dir.path(), &["run"]);
+        assert_ne!(code, 0, "{out}");
+        assert!(out.contains("a.ts:3: unsupported Zod"), "{out}");
+    }
+}
+
+#[test]
+fn zod_references_resolve_in_the_shared_index() {
+    let dir = project(&[(
+        "models.ts",
+        r#"import { z } from "zod";
+// agree: id=address.api
+const AddressSchema = z.object({ zip: z.string() });
+// agree: end
+// agree: id=user.api
+const UserSchema = z.object({ address: AddressSchema });
+// agree: end
+// agree: id=user.ui against=user.api mode=total
+interface User { address: { zip: string } }
+// agree: end"#,
+    )]);
+    let (out, code) = agree_in(dir.path(), &["run", "-v"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("address: → address.api"), "{out}");
+    assert!(out.ends_with("Checked 1 pair.\n"), "{out}");
+}
