@@ -38,12 +38,9 @@ skip_dirs = [
 add_unknown_overrides = true
 
 [check]
-# Fail on warnings too, such as a type agree can't resolve.
+# Fail on warnings too, including unresolved types and skipped pairs.
 # Set to false to print warnings, skip what they affect, and carry on.
 strict = true
-# Fail if agree cannot read one side of a declared comparison.
-# Independent of strict. Blocks with no comparison are unaffected.
-fail_on_skipped_pairs = false
 # Field names are compared after normalizing them to snake_case words, so
 # createdAt, CreatedAt and created_at count as the same field. Set to true
 # to also require the names to be spelled exactly the same on both sides.
@@ -86,8 +83,6 @@ pub struct Override {
 pub struct Check {
     /// Whether warnings fail the run like errors do.
     pub strict: bool,
-    /// Whether a skipped comparison fails the run.
-    pub fail_on_skipped_pairs: bool,
     /// Whether matching fields must also be spelled exactly the same, not
     /// just the same once normalized.
     pub exact_names: bool,
@@ -107,7 +102,6 @@ pub fn defaults() -> Config {
         },
         check: Check {
             strict: true,
-            fail_on_skipped_pairs: false,
             exact_names: false,
         },
         overrides: BTreeMap::new(),
@@ -341,15 +335,6 @@ fn decode_check(
             "strict" => match value.get_ref() {
                 DeValue::Boolean(strict) => check.strict = *strict,
                 _ => problems.push(wrong_type(src, value, "check.strict", "a boolean")),
-            },
-            "fail_on_skipped_pairs" => match value.get_ref() {
-                DeValue::Boolean(fail) => check.fail_on_skipped_pairs = *fail,
-                _ => problems.push(wrong_type(
-                    src,
-                    value,
-                    "check.fail_on_skipped_pairs",
-                    "a boolean",
-                )),
             },
             "exact_names" => match value.get_ref() {
                 DeValue::Boolean(exact) => check.exact_names = *exact,

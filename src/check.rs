@@ -30,6 +30,8 @@ pub struct Checked {
     /// Pairs skipped because agree couldn't read one side's model, such as
     /// a block in a language it can't parse yet.
     pub skipped: usize,
+    /// Unreadable comparisons, promoted to errors in strict mode.
+    pub warnings: Vec<Problem>,
     /// One problem per difference found.
     pub problems: Vec<Problem>,
 }
@@ -56,6 +58,14 @@ pub fn check(index: &Index, exact_names: bool) -> Checked {
             continue;
         };
         let (Some(here), Some(there)) = (index.shape(&block.id), index.shape(there_id)) else {
+            checked.warnings.push(Problem {
+                file: block.file.clone(),
+                line: block.start,
+                msg: format!(
+                    "skipped pair {} against {there_id}: agree can't read one or both models",
+                    block.id
+                ),
+            });
             checked.skipped += 1;
             continue;
         };

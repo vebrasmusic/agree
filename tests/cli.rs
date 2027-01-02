@@ -149,7 +149,7 @@ Scanned 5 files and found 4 agree blocks in 3 files. Skipped 1 in files agree ca
 }
 
 #[test]
-fn run_with_valid_blocks_succeeds() {
+fn strict_reports_each_unreadable_pair() {
     let dir = project(&[
         (
             "backend/models.py",
@@ -165,7 +165,16 @@ fn run_with_valid_blocks_succeeds() {
         ),
     ]);
     let (out, code) = agree_in(dir.path(), &["run"]);
-    assert_eq!(code, 0, "output:\n{out}");
+    assert_ne!(code, 0, "{out}");
+    assert!(
+        out.contains("backend/schemas.py:1: skipped pair banana.api against banana.db"),
+        "{out}"
+    );
+    assert!(
+        out.contains("web/banana.ts:1: skipped pair banana.ui against banana.api"),
+        "{out}"
+    );
+    assert!(out.contains("check.strict"), "{out}");
 }
 
 #[test]
@@ -716,7 +725,7 @@ interface User {
 }
 
 #[test]
-fn run_skips_pairs_it_cannot_read_yet() {
+fn non_strict_warns_about_skipped_pairs() {
     let dir = project(&[
         (
             "backend/schemas.py",
@@ -727,8 +736,13 @@ fn run_skips_pairs_it_cannot_read_yet() {
             "// agree: id=user.ui against=user.api mode=total\ninterface User { id: string }\n// agree: end\n",
         ),
     ]);
+    write_files(dir.path(), &[("agree.toml", "[check]\nstrict = false\n")]);
     let (out, code) = agree_in(dir.path(), &["run"]);
     assert_eq!(code, 0, "output:\n{out}");
+    assert!(
+        out.contains("web/user.ts:1: warning: skipped pair user.ui against user.api"),
+        "{out}"
+    );
     assert!(
         out.ends_with("Checked 0 pairs; skipped 1 pair where agree can't read one side yet.\n"),
         "output:\n{out}"
@@ -836,12 +850,8 @@ interface User {
 }
 
 #[test]
-fn skipped_pair_policy_is_independent_of_strict_and_unpaired_blocks() {
+fn strict_fails_on_a_skipped_pair_even_when_another_was_checked() {
     let dir = project(&[
-        (
-            "agree.toml",
-            "[check]\nstrict = false\nfail_on_skipped_pairs = true\n",
-        ),
         ("a.py", "# agree: id=db\n# agree: end\n"),
         (
             "a.ts",
@@ -860,8 +870,7 @@ fn skipped_pair_policy_is_independent_of_strict_and_unpaired_blocks() {
     );
     let (out, code) = agree_in(dir.path(), &["run"]);
     assert_ne!(code, 0, "{out}");
-    assert!(out.contains("Checked 1 pair; skipped 1 pair"), "{out}");
-    assert!(out.contains("check.fail_on_skipped_pairs"), "{out}");
+    assert!(out.contains("a.py:1: skipped pair db against api"), "{out}");
 }
 
 #[test]
