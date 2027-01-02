@@ -15,6 +15,7 @@
 //!
 //! Unknown types were already reported by resolve, so they're skipped.
 
+use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::block::{Mode, Problem};
@@ -37,9 +38,19 @@ pub struct Checked {
 /// index's resolved models. With exact_names, fields matched by their
 /// normalized names must also be spelled the same.
 pub fn check(index: &Index, exact_names: bool) -> Checked {
-    let used_by = used_by(&index.shapes);
-
     let mut checked = Checked::default();
+    // Validate each model once, including roots with no comparisons.
+    // A lookup by key would silently discard one of two colliding fields.
+    let mut ambiguous = BTreeSet::new();
+    for shape in &index.shapes {
+        let before = checked.problems.len();
+        validate_keys(shape, fields_of(shape), "", &mut checked.problems);
+        if checked.problems.len() != before {
+            ambiguous.insert(shape.id.as_str());
+        }
+    }
+
+    let used_by = used_by(&index.shapes);
     for block in &index.blocks {
         let (Some(there_id), Some(mode)) = (&block.against, block.mode) else {
             continue;
@@ -48,6 +59,10 @@ pub fn check(index: &Index, exact_names: bool) -> Checked {
             checked.skipped += 1;
             continue;
         };
+        if ambiguous.contains(here.id.as_str()) || ambiguous.contains(there.id.as_str()) {
+            checked.skipped += 1;
+            continue;
+        }
         checked.pairs += 1;
 
         let mut pair = Pair {
@@ -82,6 +97,40 @@ pub fn check(index: &Index, exact_names: bool) -> Checked {
         checked.problems.extend(pair.problems);
     }
     checked
+}
+
+/// Keys must be unique among siblings, including in inline list elements.
+fn validate_keys(shape: &Shape, fields: &[Field], path: &str, problems: &mut Vec<Problem>) {
+    let mut seen = HashMap::new();
+    for field in fields {
+        let name = join(path, &field.name);
+        match seen.entry(&field.key) {
+            Entry::Vacant(slot) => {
+                slot.insert(field);
+            }
+            Entry::Occupied(slot) => {
+                let first = slot.get();
+                problems.push(Problem {
+                    file: shape.file.clone(),
+                    line: field.line,
+                    msg: format!(
+                        "{}: {name} and {} (line {}) normalize to {}",
+                        shape.id,
+                        join(path, &first.name),
+                        first.line,
+                        field.key
+                    ),
+                });
+            }
+        }
+        let mut ty = &field.ty;
+        while let Type::List(element) = ty {
+            ty = element;
+        }
+        if let Type::Inline(Kind::Object(inner)) = ty {
+            validate_keys(shape, inner, &name, problems);
+        }
+    }
 }
 
 fn fields_of(shape: &Shape) -> &[Field] {

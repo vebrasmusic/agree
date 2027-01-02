@@ -82,6 +82,13 @@ pub fn run(out: &mut impl Write, verbose: bool) -> anyhow::Result<()> {
         )?;
     }
     writeln!(out, ".")?;
+    if config.check.fail_on_skipped_pairs && checked.skipped > 0 {
+        bail!(
+            "{} skipped and check.fail_on_skipped_pairs is on in {}",
+            count(checked.skipped, "pair"),
+            config::FILE
+        );
+    }
     Ok(())
 }
 

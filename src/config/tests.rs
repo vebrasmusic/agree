@@ -41,6 +41,7 @@ fn template_sets_every_key() {
         "check",
         "check.strict",
         "check.exact_names",
+        "check.fail_on_skipped_pairs",
         "overrides",
     ]
     .map(String::from)
@@ -429,4 +430,12 @@ fn add_overrides_writes_multiline_names_on_one_line() {
     for name in &names {
         assert!(config.overrides.contains_key(name), "{name:?} in:\n{src}");
     }
+}
+
+#[test]
+fn skipped_pair_policy_requires_a_boolean() {
+    assert_eq!(
+        problems("[check]\nfail_on_skipped_pairs = 1\n"),
+        "line 2: check.fail_on_skipped_pairs: expected a boolean, got an integer"
+    );
 }

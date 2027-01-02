@@ -807,3 +807,76 @@ fn graph_table_verbose_adds_a_uses_column() {
         "output:\n{out}"
     );
 }
+
+#[test]
+fn rejects_colliding_sibling_keys_even_in_nested_lists() {
+    let dir = project(&[(
+        "a.ts",
+        "// agree: id=user
+interface User {
+  firstName: string;
+  first_name: number;
+  contacts: { zipCode: string;
+              zip_code: number }[][];
+}
+// agree: end\n",
+    )]);
+    let (out, code) = agree_in(dir.path(), &["run"]);
+    assert_ne!(code, 0, "{out}");
+    assert!(
+        out.contains("a.ts:4: user: first_name and firstName (line 3) normalize to first_name"),
+        "{out}"
+    );
+    assert!(
+        out.contains(
+            "a.ts:6: user: contacts.zip_code and contacts.zipCode (line 5) normalize to zip_code"
+        ),
+        "{out}"
+    );
+}
+
+#[test]
+fn skipped_pair_policy_is_independent_of_strict_and_unpaired_blocks() {
+    let dir = project(&[
+        (
+            "agree.toml",
+            "[check]\nstrict = false\nfail_on_skipped_pairs = true\n",
+        ),
+        ("a.py", "# agree: id=db\n# agree: end\n"),
+        (
+            "a.ts",
+            "// agree: id=api\ninterface Api { id: string }\n// agree: end\n// agree: id=ui against=api mode=total\ninterface Ui { id: string }\n// agree: end\n",
+        ),
+    ]);
+    let (out, code) = agree_in(dir.path(), &["run"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.ends_with("Checked 1 pair.\n"), "{out}");
+    write_files(
+        dir.path(),
+        &[(
+            "a.py",
+            "# agree: id=db against=api mode=total\n# agree: end\n",
+        )],
+    );
+    let (out, code) = agree_in(dir.path(), &["run"]);
+    assert_ne!(code, 0, "{out}");
+    assert!(out.contains("Checked 1 pair; skipped 1 pair"), "{out}");
+    assert!(out.contains("check.fail_on_skipped_pairs"), "{out}");
+}
+
+#[test]
+fn ambiguous_target_does_not_generate_secondary_drift() {
+    let dir = project(&[(
+        "models.ts",
+        "// agree: id=api
+interface Api { firstName: string; first_name: number }
+// agree: end
+// agree: id=ui against=api mode=total
+interface Ui { firstName: string }
+// agree: end\n",
+    )]);
+    let (out, code) = agree_in(dir.path(), &["run"]);
+    assert_ne!(code, 0, "{out}");
+    assert!(out.contains("normalize to first_name"), "{out}");
+    assert!(out.contains("found 1 problem(s)"), "{out}");
+}
