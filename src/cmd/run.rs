@@ -33,9 +33,10 @@ pub fn run(out: &mut impl Write, verbose: bool) -> anyhow::Result<()> {
     let models = read_models(config, project.blocks)?;
     let index = &models.index;
     let mut problems = models.problems;
-    let warnings = models.warnings;
+    let mut warnings = models.warnings;
     let checked = check(index, config.check.exact_names);
     problems.extend(checked.problems);
+    warnings.extend(checked.warnings);
 
     if verbose {
         for (file, note) in &models.files {

@@ -107,15 +107,37 @@ export interface User {
 
 #[test]
 fn parses_object_type_alias() {
-    let fields = fields_of(
-        "
-// agree: id=a
-type Point = { x: number; y: number };
+    let parsed = parse_ts(
+        "point.ts",
+        "// agree: id=point
+type Point = {
+    x: number;
+    labels?: string[] | null;
+};
 // agree: end
 ",
     );
-    let names: Vec<_> = fields.iter().map(|f| f.name.as_str()).collect();
-    assert_eq!(names, ["x", "y"]);
+    assert!(
+        parsed.problems.is_empty() && parsed.warnings.is_empty(),
+        "{parsed:?}"
+    );
+    assert_eq!(
+        parsed.shapes,
+        vec![Shape {
+            id: "point".into(),
+            name: "Point".into(),
+            file: "point.ts".into(),
+            line: 2,
+            kind: Kind::Object(vec![
+                Field::new("x", r("number"), 3),
+                Field {
+                    optional: true,
+                    nullable: true,
+                    ..Field::new("labels", list(r("string")), 4)
+                },
+            ]),
+        }]
+    );
 }
 
 #[test]
@@ -130,7 +152,17 @@ export const Card = (p: CardProps) => <div>{p.title}</div>;
 ",
     );
     assert!(parsed.problems.is_empty(), "{:?}", parsed.problems);
-    assert_eq!(parsed.shapes[0].name, "CardProps");
+    assert!(parsed.warnings.is_empty(), "{parsed:?}");
+    assert_eq!(
+        parsed.shapes,
+        vec![Shape {
+            id: "card.props".into(),
+            name: "CardProps".into(),
+            file: "Card.tsx".into(),
+            line: 2,
+            kind: Kind::Object(vec![Field::new("title", r("string"), 2)]),
+        }]
+    );
 }
 
 #[test]

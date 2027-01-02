@@ -38,7 +38,7 @@ skip_dirs = [
 add_unknown_overrides = true
 
 [check]
-# Fail on warnings too, such as a type agree can't resolve.
+# Fail on warnings too, including unresolved types and skipped pairs.
 # Set to false to print warnings, skip what they affect, and carry on.
 strict = true
 # Field names are compared after normalizing them to snake_case words, so
