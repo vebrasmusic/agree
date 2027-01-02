@@ -136,12 +136,12 @@ fn run_verbose_lists_files_with_blocks() {
         "\
 backend/schemas.py: 1 block (skipped: agree can't read this file type yet)
 web/address.ts: 1 block (TypeScript)
-  address.ui: Address (line 2)
+  address.ui: Address (line 2, grammar=native)
   └── city: string
 web/user.ts: 2 blocks (TypeScript)
-  user.ui: User (line 2)
+  user.ui: User (line 2, grammar=native)
   └── name: string
-  user.form: UserForm (line 5)
+  user.form: UserForm (line 5, grammar=native)
   └── name: string
 Scanned 5 files and found 4 agree blocks in 3 files. Skipped 1 in files agree can't read yet. Checked 1 pair.
 "
@@ -558,10 +558,10 @@ export interface User {
         out,
         "\
 web/address.ts: 1 block (TypeScript)
-  address.ui: Address (line 2)
+  address.ui: Address (line 2, grammar=native)
   └── city: string
 web/user.ts: 1 block (TypeScript)
-  user.ui: User (line 2)
+  user.ui: User (line 2, grammar=native)
   ├── createdAt: string
   ├── isAdmin: boolean
   ├── tags: list of string
@@ -888,4 +888,57 @@ interface Ui { firstName: string }
     assert_ne!(code, 0, "{out}");
     assert!(out.contains("normalize to first_name"), "{out}");
     assert!(out.contains("found 1 problem(s)"), "{out}");
+}
+
+#[test]
+fn chooses_native_per_block_and_compares_tsx_models() {
+    let dir = project(&[(
+        "view.tsx",
+        "// agree: id=api
+interface User { name: string }
+// agree: end
+// agree: id=ui against=api mode=total grammar=native
+type View = { name: string }
+// agree: end
+",
+    )]);
+    let (out, code) = agree_in(dir.path(), &["run", "-v"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("api: User (line 2, grammar=native)"), "{out}");
+    assert!(out.contains("ui: View (line 5, grammar=native)"), "{out}");
+    assert!(out.ends_with("Checked 1 pair.\n"), "{out}");
+}
+
+#[test]
+fn invalid_grammar_hints_never_fall_back() {
+    for (file, src, expected) in [
+        (
+            "a.ts",
+            "// agree: id=a grammar=typo\ninterface A {}\n// agree: end",
+            "unknown grammar",
+        ),
+        (
+            "a.py",
+            "# agree: id=a grammar=native\nclass A: pass\n# agree: end",
+            "unsupported file type",
+        ),
+        (
+            "a.ts",
+            "// agree: id=a grammar=native\nconst A = factory();\n// agree: end",
+            "grammar=native cannot read",
+        ),
+        (
+            "a.ts",
+            "// agree: id=a grammar=native grammar=native\ninterface A {}\n// agree: end",
+            "duplicate key",
+        ),
+    ] {
+        let dir = project(&[(file, src), ("agree.toml", "[check]\nstrict = false\n")]);
+        let (out, code) = agree_in(dir.path(), &["run"]);
+        assert_ne!(code, 0, "{out}");
+        assert!(
+            out.contains(&format!("{file}:1:")) && out.contains(expected),
+            "{out}"
+        );
+    }
 }

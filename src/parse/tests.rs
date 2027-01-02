@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn grammar_by_extension() {
+fn language_by_extension() {
     let cases = [
         ("web/user.ts", Some("TypeScript")),
         ("web/User.tsx", Some("TypeScript")),
@@ -13,19 +13,19 @@ fn grammar_by_extension() {
     ];
     for (file, want) in cases {
         assert_eq!(
-            grammar_for(file).map(|g| g.name),
+            language_for(file).map(|g| g.name),
             want,
-            "grammar_for({file:?})"
+            "language_for({file:?})"
         );
     }
 }
 
 #[test]
-fn grammars_have_distinct_extensions() {
+fn languages_have_distinct_extensions() {
     let mut seen = std::collections::HashSet::new();
-    for g in GRAMMARS {
+    for g in LANGUAGES {
         for ext in g.extensions {
-            assert!(seen.insert(ext), "{ext:?} is claimed by two grammars");
+            assert!(seen.insert(ext), "{ext:?} is claimed by two languages");
         }
     }
 }
@@ -36,7 +36,7 @@ fn notes(src: &str) -> (Vec<Shape>, Vec<String>) {
     let (blocks, problems) = crate::block::parse("a.ts", src);
     assert!(problems.is_empty(), "{problems:?}");
     let blocks: Vec<&Block> = blocks.iter().collect();
-    let mut parsed = (typescript::GRAMMAR.parse)("a.ts", src, &blocks);
+    let mut parsed = (typescript::LANGUAGE.parse)("a.ts", src, &blocks);
     assert!(parsed.problems.is_empty(), "{:?}", parsed.problems);
     let problems = read_field_notes("a.ts", src, &mut parsed.shapes);
     let messages = problems.iter().map(|p| p.to_string()).collect();
@@ -132,4 +132,26 @@ fn field_note_problems() {
         let (_, problems) = notes(&src);
         assert_eq!(problems, [want], "{field:?}");
     }
+}
+
+#[test]
+fn selection_prefers_specific_matches_and_respects_explicit_hints() {
+    let native = &typescript::LANGUAGE.grammars[0];
+    let a = Grammar {
+        name: "a",
+        ..*native
+    };
+    let b = Grammar {
+        name: "b",
+        ..*native
+    };
+    for choices in [[native, &a], [&a, native]] {
+        assert_eq!(select(choices.into_iter(), None).unwrap().name, "a");
+    }
+    let choices = [native, &a, &b];
+    assert!(select(choices.into_iter(), None).is_err());
+    for name in ["native", "a", "b"] {
+        assert_eq!(select(choices.into_iter(), Some(name)).unwrap().name, name);
+    }
+    assert!(select([native].into_iter(), Some("a")).is_err());
 }
